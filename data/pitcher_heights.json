@@ -1691,6 +1691,7 @@
 "Nelson, Ryne": 75.0,
 "Neris, H\u00e9ctor": 74.0,
 "Neto, Zach": 71.0,
+"Nett, Braden": 75.0,
 "Neunborn, Mitch": 72.0,
 "Neuse, Sheldon": 72.0,
 "Newberry, Jake": 74.0,
@@ -7771,6 +7772,9 @@
 "Neto, Zach": [
 687263
 ],
+"Nett, Braden": [
+804556
+],
 "Neunborn, Mitch": [
 666748
 ],
@@ -10778,5 +10782,5 @@
 ]
 },
 "league_mean": 73.75,
-"n": 2692
+"n": 2693
 }
