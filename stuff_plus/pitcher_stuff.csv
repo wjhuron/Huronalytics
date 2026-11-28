@@ -5046,12 +5046,11 @@ pitcher,team,pitch_type,rawmean,n,stuff_mean,support,low_support,atom_sum,atom_n
 "Harper, Daniel",AAA,CH,98.19136289511184,4,98.0,1.2147,False,392.0,4
 "Harper, Daniel",AAA,FC,113.21249223748246,2,113.0,1.1525,False,226.0,2
 "Harper, Daniel",AAA,FF,97.33430536580514,8,97.4,0.8534,False,779.0,8
-"Harris, Hayden",NEW,CU,85.54765594937398,1,86.0,,False,86.0,1
-"Harris, Hayden",NEW,FC,91.32470340666417,98,91.3,,False,8946.0,98
-"Harris, Hayden",NEW,FF,95.89137813700616,673,95.9,,False,64538.0,673
-"Harris, Hayden",NEW,FS,86.6612767951558,7,86.9,,False,608.0,7
-"Harris, Hayden",NEW,SI,105.02195124812079,7,104.9,,False,734.0,7
-"Harris, Hayden",NEW,ST,94.49946009035847,155,94.5,,False,14649.0,155
+"Harris, Hayden",NEW,FC,91.0546509006172,77,91.1,,False,7013.0,77
+"Harris, Hayden",NEW,FF,95.55865197302823,662,95.6,,False,63266.0,662
+"Harris, Hayden",NEW,SI,100.94117633375006,25,100.9,,False,2522.0,25
+"Harris, Hayden",NEW,SL,90.23270077770465,39,90.2,,False,3518.0,39
+"Harris, Hayden",NEW,ST,95.90393865202138,138,95.9,,False,13235.0,138
 "Harrison, Devereaux",AAA,CU,91.45559383215473,17,91.5,1.5327,False,1555.0,17
 "Harrison, Devereaux",AAA,FC,85.23213692170586,14,85.2,1.2741,False,1193.0,14
 "Harrison, Devereaux",AAA,FF,92.7085637955172,65,92.7,0.8353,False,6025.0,65
