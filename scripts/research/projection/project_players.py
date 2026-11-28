@@ -2,7 +2,7 @@
 measured backtest settings. Research output, not a site metric.
 
 HITTERS, WAR per 600 PA (rate, per Wally 2026-10-02):
-  batting   wOBA delta, ONE level setting for every horizon (a .75, d .70, N0 450), a catcher-by-age term in the prior, with the measured
+  batting   wOBA delta, ONE level setting for every horizon (a .75, d .70, N0 450), a catcher-by-age term in the prior, a level for hitters under 24, with the measured
             aging (+.002 / -.0045 per year, peak 30 at 1 and 3 seasons out, 29 at 5): per-horizon
             optima made the chains incoherent (Judge rose from 2029 to 2031); the shared setting costs
             0 / .19 / .46 percent of held-out MSE against each horizon's own optimum. History park removed at m .375 x the blend pass (bat_park_test.py, 8/9).
@@ -93,6 +93,15 @@ def main():
     # A0 and K are interior optima. The cap is flat in sample, so a convention: past 29 the data is too sparse to extend the slope.
     # Age is his age in the first projected season at every horizon: this is a level, and the aging curve carries it forward.
     CATCH_G0, CATCH_G1, CATCH_A0, CATCH_CAP, CATCH_K = 0.0043, -0.0068, 24, 5, 800
+    # Youth level (bat_youth_early_era.py, bat_youth_horizons.py, shipped 2026-11-28): + YOUTH_G wOBA per year of age under YOUTH_A0, a level
+    # that does not fade with experience (the gap is largest on young hitters with a lot of history). Hitters under 24 beat the projection
+    # by 9 wOBA points on T 2018-2026 and by 8 on T 2008-2017. The pair was chosen ONLY on T 2008-2017 (wOBA from the season lines, the
+    # same form), g interior on .004-.008 and A0 on 23-25; unchanged on the shipped form, T 2018-2026: -.50% held-out MSE (SE .21, 7/9),
+    # under-24 calibration +9.1 to +.1. The surface is a ridge to (.002, 27), equal within noise, so the pair is best on its own era, not
+    # a single optimum. Age is his age in the first projected season at every horizon, like the catcher term: read at the target age the
+    # term fades and loses (-.27% at 3 seasons, 0 at 5), fixed it gains -1.2% (16/17) and -1.4% (12/15). The 3 and 5 season optimum is
+    # 1.25 to 1.5 times this size; one size ships at every horizon, the conservative end.
+    YOUTH_G, YOUTH_A0 = 0.006, 24
     AAA_T, MLB_T = hbr.season_tables()
     bbeta = bxt.bridge_beta(AAA_T, MLB_T, leave_T=None)
     X = {y: v1.load_xstats(y) for y in range(BASE - 3, BASE + 1)}   # four seasons of batting history (2026-10-03: 6/8, ~.3%)
@@ -209,6 +218,7 @@ def main():
                 age_c = min(max(baseball_age(rec['birth'], BASE + 1) - CATCH_A0, 0), CATCH_CAP)
                 mu += (CATCH_G0 + CATCH_G1 * age_c) / (1 + E_raw / CATCH_K)
             delta = (num + n0 * mu) / (den + n0) + ys * lo - os_ * hi
+            delta += YOUTH_G * max(0.0, YOUTH_A0 - baseball_age(rec['birth'], BASE + 1))
             bat = delta / scale * 600
             bat_wsh = (delta + PARK_M * 1.0 * park_eff(BASE, WSH)) / scale * 600
             # baserunning
