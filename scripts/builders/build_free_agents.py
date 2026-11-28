@@ -336,6 +336,9 @@ REMOVED = {
     657675: 'Rudy Martin Jr., per Wally 2026-11-05',
     687134: 'Bradley Blalock, per Wally 2026-11-05',
     666624: 'Christopher Morel, per Wally 2026-11-28 (non-tendered by NYM 2026-11-20, no New Team on the offseason sheet)',
+    683079: 'Omar Martinez, per Wally 2026-11-28',
+    641816: 'Tyler Mahle, per Wally 2026-11-28',
+    643289: 'Mauricio Dubón, per Wally 2026-11-28',
 }
 # Role stated by hand, per Wally 2026-11-28: these pitchers read SP on the Free Agents tab and take the starter hpWAR
 # (scripts/builders/build_hpwar.py reads `role` from the JSON), although under half of their 2026 games were starts. The
