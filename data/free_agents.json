@@ -41,16 +41,6 @@
    "age": 40
   },
   {
-   "mlbId": 467793,
-   "name": "Santana, Carlos",
-   "sources": [
-    "fangraphs",
-    "released"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 41
-  },
-  {
    "mlbId": 471911,
    "name": "Carrasco, Carlos",
    "sources": [
@@ -492,14 +482,6 @@
     "fangraphs"
    ],
    "fgStatus": "IS_FA",
-   "age": 35
-  },
-  {
-   "mlbId": 594580,
-   "name": "Moll, Sam",
-   "sources": [
-    "released"
-   ],
    "age": 35
   },
   {

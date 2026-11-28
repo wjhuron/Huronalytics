@@ -141,6 +141,10 @@ SIGNED = {
     669432: 'Trevor Rogers, CHC (MLB)',
     663886: 'Tyler Stephenson, CIN (MLB)',
     621438: 'Tyrone Taylor, CWS (MLB)',
+    # In a MiLB Signings column of the offseason sheet with no row in a departure column (released in season), removed per
+    # Wally 2026-11-28.
+    594580: 'Sam Moll, CHC (MiLB)',
+    467793: 'Carlos Santana, SEA (MiLB)',
 }
 # Retired, per Wally 2026-11-02. A source list can still carry them (the MLBPA XX(B) release did), so they are dropped by id.
 RETIRED = {
