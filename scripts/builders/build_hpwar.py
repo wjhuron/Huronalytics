@@ -90,10 +90,18 @@ def main():
         rec['thin'] = r.get('thin_age_support') or ''
         add_total(rec, pt['hitters'].get(int(r['mlbId'])))
         hitters[r['mlbId']] = rec
+    # A free agent with a stated SP role (ROLE_SP in build_free_agents.py, per Wally 2026-11-28) is projected as a full
+    # starter: the SP180 unit and a start share of 1 in the total. His projected innings stay the playing-time model's.
+    with open(os.path.join(ROOT, 'data', 'free_agents.json')) as f:
+        stated_sp = {str(e['mlbId']) for e in json.load(f)['players'] if e.get('role') == 'SP'}
+    n_stated = 0
     for r in csv.DictReader(open(os.path.join(P, 'projections_pitchers.csv'))):
         share = num(r.get('gs_share_2026'))
         if share is None:
             continue                     # no BASE season: no leaderboard row to carry it
+        if r['mlbId'] in stated_sp:
+            share = 1.0
+            n_stated += 1
         sp = share >= SP_SHARE
         rec = {key: num(r.get(f'WAR180_SP_{base + h}' if sp else f'WAR60_RP_{base + h}')) for h, key in HORIZONS.items()}
         rec['unit'] = 'SP180' if sp else 'RP60'
@@ -105,7 +113,10 @@ def main():
             repl = war['replRp'] + share * (war['replSp'] - war['replRp'])
             rec['share'] = round(share, 3)
             rec['tot'] = round(((war['lgRA9'] - ra) / rpw + repl) * pt['pitchers'][int(r['mlbId'])] / 9, 2)
+        if r['mlbId'] in stated_sp:
+            rec['roleStated'] = 'SP'
         pitchers[r['mlbId']] = rec
+    print(f'stated SP role (free_agents.json): {n_stated} of {len(stated_sp)} pitchers projected as starters')
     n_tot = {s: sum(v['tot'] is not None for v in d.values()) for s, d in (('hitters', hitters), ('pitchers', pitchers))}
     if n_tot['hitters'] < 0.9 * len(hitters) or n_tot['pitchers'] < 0.9 * len(pitchers):
         raise RuntimeError(f'hpWAR build: totals for only {n_tot} of {len(hitters)} hitters / {len(pitchers)} pitchers; '

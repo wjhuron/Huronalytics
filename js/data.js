@@ -60,7 +60,7 @@ const DataStore = {
       var ids = {}, info = {};
       (d.players || []).forEach(function (p) {
         ids[p.mlbId] = true;
-        info[p.mlbId] = { age: p.age, sources: p.sources || [], fgStatus: p.fgStatus || null };
+        info[p.mlbId] = { age: p.age, sources: p.sources || [], fgStatus: p.fgStatus || null, role: p.role || null };
       });
       self.freeAgentIds = ids;
       // Per-player age (in ageSeason) and list sources, for the hidden Free

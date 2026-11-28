@@ -354,7 +354,8 @@
     "fangraphs"
    ],
    "fgStatus": "IS_FA",
-   "age": 38
+   "age": 38,
+   "role": "SP"
   },
   {
    "mlbId": 571948,
@@ -766,7 +767,8 @@
     "fangraphs"
    ],
    "fgStatus": "IS_FA",
-   "age": 34
+   "age": 34,
+   "role": "SP"
   },
   {
    "mlbId": 607259,
@@ -918,7 +920,8 @@
     "fangraphs"
    ],
    "fgStatus": "IS_FA",
-   "age": 32
+   "age": 32,
+   "role": "SP"
   },
   {
    "mlbId": 621107,
@@ -1543,7 +1546,8 @@
     "fangraphs"
    ],
    "fgStatus": "IS_FA",
-   "age": 32
+   "age": 32,
+   "role": "SP"
   },
   {
    "mlbId": 650859,
@@ -1587,7 +1591,8 @@
     "fangraphs"
    ],
    "fgStatus": "IS_FA",
-   "age": 31
+   "age": 31,
+   "role": "SP"
   },
   {
    "mlbId": 656413,
@@ -2884,7 +2889,8 @@
    "sources": [
     "elected"
    ],
-   "age": 26
+   "age": 26,
+   "role": "SP"
   },
   {
    "mlbId": 680577,

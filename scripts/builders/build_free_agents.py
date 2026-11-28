@@ -337,6 +337,17 @@ REMOVED = {
     687134: 'Bradley Blalock, per Wally 2026-11-05',
     666624: 'Christopher Morel, per Wally 2026-11-28 (non-tendered by NYM 2026-11-20, no New Team on the offseason sheet)',
 }
+# Role stated by hand, per Wally 2026-11-28: these pitchers read SP on the Free Agents tab and take the starter hpWAR
+# (scripts/builders/build_hpwar.py reads `role` from the JSON), although under half of their 2026 games were starts. The
+# season leaderboard keeps the role from the games played. One home: this dict.
+ROLE_SP = {
+    650644: 'Aaron Civale',
+    615698: 'Cal Quantrill',
+    607200: 'Erick Fedde',
+    656288: 'Griffin Canning',
+    571945: 'Miles Mikolas',
+    680573: 'Simeon Woods Richardson',
+}
 BASE_SEASON = 2026          # the season just played; ages are for BASE_SEASON + 1
 PITCHER_POS = {'P', 'SP', 'RP', 'RHP', 'LHP'}
 SUFFIX = re.compile(r'\b(jr|sr|ii|iii|iv)\b')
@@ -505,9 +516,16 @@ def write_out(players):
     """Stamp ages and write the JSON atomically. Returns the count with no birth date."""
     births = birth_dates()
     no_birth = 0
+    missing = [n for mid, n in ROLE_SP.items() if mid not in players]
+    if missing:
+        print(f'WARNING: ROLE_SP names a player who is not on the list (role not written): {missing}')
     for mid, e in players.items():
         b = births.get(mid)
         e['age'] = baseball_age(b, BASE_SEASON + 1) if b else None
+        if mid in ROLE_SP:
+            e['role'] = 'SP'
+        else:
+            e.pop('role', None)
         no_birth += b is None
     out = {'generatedAt': date.today().isoformat(), 'ageSeason': BASE_SEASON + 1,
            'players': sorted(players.values(), key=lambda e: e['mlbId'])}

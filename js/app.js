@@ -1053,7 +1053,8 @@
     return Object.assign({}, r, {
       faAge: info.age != null ? info.age : null,
       faSource: src.join(' / ') || null,
-      faRole: r.pitcher ? (Utils.seasonIsStarter(r) ? 'SP' : 'RP') : null,
+      // A role stated by hand in free_agents.json (ROLE_SP in build_free_agents.py) wins over the season's games.
+      faRole: r.pitcher ? (info.role || (Utils.seasonIsStarter(r) ? 'SP' : 'RP')) : null,
       position: r.hitter ? (r.position || faPosition(r.mlbId)) : r.position
     });
   }
@@ -1128,7 +1129,10 @@
       return;
     }
 
-    let data = DataStore.getFilteredDataV2(dataTab, filters);
+    // Free Agents tabs: the Role filter reads the tab's own role cell (faRole, which a stated role can set), so the
+    // season-games role filter stays off upstream and the filter runs after faProfile below.
+    const faRoleFilter = (FA_TABS[currentTab] && filters.role && filters.role !== 'all') ? filters.role : null;
+    let data = DataStore.getFilteredDataV2(dataTab, faRoleFilter ? Object.assign({}, filters, { role: 'all' }) : filters);
     const columns = activeColumns();
 
     // Free Agents: a player filter on top of every other filter. The league
@@ -1151,6 +1155,7 @@
         data = data.filter(function (r) { return r.hpWAR_unit != null; });
       }
       if (FA_TABS[currentTab]) data = data.map(faProfile);
+      if (faRoleFilter) data = data.filter(function (r) { return !r.pitcher || r.faRole === faRoleFilter; });
     }
 
     data = applyRangeFilters(data, columns);
