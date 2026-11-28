@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-11-19",
+ "generatedAt": "2026-11-28",
  "ageSeason": 2027,
  "players": [
   {
@@ -88,15 +88,6 @@
    "age": 39
   },
   {
-   "mlbId": 502671,
-   "name": "Goldschmidt, Paul",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 39
-  },
-  {
    "mlbId": 506702,
    "name": "León, Sandy",
    "sources": [
@@ -113,6 +104,14 @@
    ],
    "fgStatus": "IS_FA",
    "age": 38
+  },
+  {
+   "mlbId": 518585,
+   "name": "Cruz, Fernando",
+   "sources": [
+    "elected"
+   ],
+   "age": 37
   },
   {
    "mlbId": 518595,
@@ -152,14 +151,6 @@
    "age": 36
   },
   {
-   "mlbId": 529017,
-   "name": "Cornielle, Alexander",
-   "sources": [
-    "elected"
-   ],
-   "age": 25
-  },
-  {
    "mlbId": 542303,
    "name": "Ozuna, Marcell",
    "sources": [
@@ -187,6 +178,14 @@
    ],
    "fgStatus": "IS_FA",
    "age": 37
+  },
+  {
+   "mlbId": 543238,
+   "name": "Gose, Anthony",
+   "sources": [
+    "elected"
+   ],
+   "age": 36
   },
   {
    "mlbId": 543309,
@@ -412,15 +411,6 @@
    "age": 36
   },
   {
-   "mlbId": 573204,
-   "name": "Thielbar, Caleb",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 40
-  },
-  {
    "mlbId": 592094,
    "name": "Adam, Jason",
    "sources": [
@@ -438,15 +428,6 @@
    ],
    "fgStatus": "IS_FA",
    "age": 35
-  },
-  {
-   "mlbId": 592332,
-   "name": "Gausman, Kevin",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 36
   },
   {
    "mlbId": 592454,
@@ -582,15 +563,6 @@
    "sources": [
     "hand"
    ],
-   "age": 34
-  },
-  {
-   "mlbId": 596142,
-   "name": "Sánchez, Gary",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
    "age": 34
   },
   {
@@ -933,15 +905,6 @@
    "age": 36
   },
   {
-   "mlbId": 608718,
-   "name": "Suter, Brent",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 37
-  },
-  {
    "mlbId": 608723,
    "name": "Voth, Austin",
    "sources": [
@@ -1066,15 +1029,6 @@
    "age": 36
   },
   {
-   "mlbId": 621438,
-   "name": "Taylor, Tyrone",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 33
-  },
-  {
    "mlbId": 621493,
    "name": "Ward, Taylor",
    "sources": [
@@ -1090,15 +1044,6 @@
     "elected"
    ],
    "age": 35
-  },
-  {
-   "mlbId": 622608,
-   "name": "Senzatela, Antonio",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "TOSSUP",
-   "age": 32
   },
   {
    "mlbId": 622694,
@@ -1149,6 +1094,14 @@
     "elected"
    ],
    "age": 36
+  },
+  {
+   "mlbId": 623474,
+   "name": "Herget, Jimmy",
+   "sources": [
+    "elected"
+   ],
+   "age": 33
   },
   {
    "mlbId": 624424,
@@ -1359,6 +1312,14 @@
    "age": 32
   },
   {
+   "mlbId": 641927,
+   "name": "Ober, Bailey",
+   "sources": [
+    "elected"
+   ],
+   "age": 31
+  },
+  {
    "mlbId": 642086,
    "name": "Smith, Dominic",
    "sources": [
@@ -1366,6 +1327,14 @@
    ],
    "fgStatus": "IS_FA",
    "age": 32
+  },
+  {
+   "mlbId": 642121,
+   "name": "Sulser, Cole",
+   "sources": [
+    "elected"
+   ],
+   "age": 37
   },
   {
    "mlbId": 642152,
@@ -1401,24 +1370,6 @@
    ],
    "fgStatus": "IS_FA",
    "age": 32
-  },
-  {
-   "mlbId": 642528,
-   "name": "Loáisiga, Jonathan",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 32
-  },
-  {
-   "mlbId": 642547,
-   "name": "Peralta, Freddy",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 31
   },
   {
    "mlbId": 642701,
@@ -1587,6 +1538,14 @@
    "age": 30
   },
   {
+   "mlbId": 650559,
+   "name": "De La Cruz, Bryan",
+   "sources": [
+    "elected"
+   ],
+   "age": 30
+  },
+  {
    "mlbId": 650633,
    "name": "King, Michael",
    "sources": [
@@ -1620,14 +1579,6 @@
     "elected"
    ],
    "age": 30
-  },
-  {
-   "mlbId": 656212,
-   "name": "Barnes, Charlie",
-   "sources": [
-    "elected"
-   ],
-   "age": 31
   },
   {
    "mlbId": 656222,
@@ -1682,29 +1633,11 @@
    "age": 33
   },
   {
-   "mlbId": 656464,
-   "name": "Ginkel, Kevin",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 33
-  },
-  {
    "mlbId": 656484,
    "name": "Gray, Tristan",
    "sources": [
     "elected"
    ],
-   "age": 31
-  },
-  {
-   "mlbId": 656492,
-   "name": "Griffin, Foster",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
    "age": 31
   },
   {
@@ -1767,14 +1700,6 @@
    "age": 32
   },
   {
-   "mlbId": 656786,
-   "name": "Mushinski, Parker",
-   "sources": [
-    "elected"
-   ],
-   "age": 31
-  },
-  {
    "mlbId": 656794,
    "name": "Newcomb, Sean",
    "sources": [
@@ -1782,15 +1707,6 @@
    ],
    "fgStatus": "IS_FA",
    "age": 34
-  },
-  {
-   "mlbId": 656849,
-   "name": "Peterson, David",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 31
   },
   {
    "mlbId": 656976,
@@ -1817,6 +1733,14 @@
    ],
    "fgStatus": "IS_FA",
    "age": 35
+  },
+  {
+   "mlbId": 657136,
+   "name": "Wong, Connor",
+   "sources": [
+    "elected"
+   ],
+   "age": 31
   },
   {
    "mlbId": 657265,
@@ -1912,14 +1836,6 @@
    "age": 32
   },
   {
-   "mlbId": 661531,
-   "name": "Serven, Brian",
-   "sources": [
-    "elected"
-   ],
-   "age": 32
-  },
-  {
    "mlbId": 662139,
    "name": "Varsho, Daulton",
    "sources": [
@@ -1944,25 +1860,6 @@
    ],
    "fgStatus": "IS_FA",
    "age": 33
-  },
-  {
-   "mlbId": 663432,
-   "name": "Rainey, Tanner",
-   "sources": [
-    "fangraphs",
-    "elected"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 34
-  },
-  {
-   "mlbId": 663460,
-   "name": "Bubic, Kris",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 29
   },
   {
    "mlbId": 663465,
@@ -2000,6 +1897,14 @@
   {
    "mlbId": 663611,
    "name": "Madrigal, Nick",
+   "sources": [
+    "elected"
+   ],
+   "age": 30
+  },
+  {
+   "mlbId": 663616,
+   "name": "Larnach, Trevor",
    "sources": [
     "elected"
    ],
@@ -2049,12 +1954,11 @@
    "age": 30
   },
   {
-   "mlbId": 663776,
-   "name": "Sandoval, Patrick",
+   "mlbId": 663837,
+   "name": "Vierling, Matt",
    "sources": [
-    "fangraphs"
+    "elected"
    ],
-   "fgStatus": "IS_FA",
    "age": 30
   },
   {
@@ -2063,15 +1967,6 @@
    "sources": [
     "elected"
    ],
-   "age": 30
-  },
-  {
-   "mlbId": 663886,
-   "name": "Stephenson, Tyler",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
    "age": 30
   },
   {
@@ -2217,21 +2112,20 @@
    "age": 32
   },
   {
+   "mlbId": 664728,
+   "name": "Isbel, Kyle",
+   "sources": [
+    "elected"
+   ],
+   "age": 30
+  },
+  {
    "mlbId": 664731,
    "name": "Higgins, P.J.",
    "sources": [
     "elected"
    ],
    "age": 34
-  },
-  {
-   "mlbId": 664761,
-   "name": "Bohm, Alec",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 30
   },
   {
    "mlbId": 664774,
@@ -2283,15 +2177,6 @@
    "age": 28
   },
   {
-   "mlbId": 665862,
-   "name": "Chisholm Jr., Jazz",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 29
-  },
-  {
    "mlbId": 666163,
    "name": "Rortvedt, Ben",
    "sources": [
@@ -2324,6 +2209,14 @@
    "age": 29
   },
   {
+   "mlbId": 666211,
+   "name": "Trammell, Taylor",
+   "sources": [
+    "elected"
+   ],
+   "age": 29
+  },
+  {
    "mlbId": 666397,
    "name": "Julien, Edouard",
    "sources": [
@@ -2346,6 +2239,14 @@
     "elected"
    ],
    "age": 27
+  },
+  {
+   "mlbId": 666624,
+   "name": "Morel, Christopher",
+   "sources": [
+    "elected"
+   ],
+   "age": 28
   },
   {
    "mlbId": 666931,
@@ -2432,15 +2333,6 @@
     "elected"
    ],
    "age": 29
-  },
-  {
-   "mlbId": 668941,
-   "name": "Romero, JoJo",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 30
   },
   {
    "mlbId": 668942,
@@ -2542,20 +2434,20 @@
    "age": 28
   },
   {
+   "mlbId": 669357,
+   "name": "Gorman, Nolan",
+   "sources": [
+    "elected"
+   ],
+   "age": 27
+  },
+  {
    "mlbId": 669360,
    "name": "Cruz, Trei",
    "sources": [
     "elected"
    ],
    "age": 28
-  },
-  {
-   "mlbId": 669369,
-   "name": "Johnson, Bryce",
-   "sources": [
-    "elected"
-   ],
-   "age": 31
   },
   {
    "mlbId": 669371,
@@ -2566,24 +2458,6 @@
    "age": 27
   },
   {
-   "mlbId": 669373,
-   "name": "Skubal, Tarik",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 30
-  },
-  {
-   "mlbId": 669432,
-   "name": "Rogers, Trevor",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 29
-  },
-  {
    "mlbId": 669456,
    "name": "Bieber, Shane",
    "sources": [
@@ -2591,14 +2465,6 @@
    ],
    "fgStatus": "IS_FA",
    "age": 32
-  },
-  {
-   "mlbId": 669699,
-   "name": "Shewmake, Braden",
-   "sources": [
-    "elected"
-   ],
-   "age": 29
   },
   {
    "mlbId": 669717,
@@ -2643,6 +2509,14 @@
    "age": 32
   },
   {
+   "mlbId": 670042,
+   "name": "Raley, Luke",
+   "sources": [
+    "elected"
+   ],
+   "age": 32
+  },
+  {
    "mlbId": 670090,
    "name": "Mills, Wyatt",
    "sources": [
@@ -2674,6 +2548,14 @@
    ],
    "fgStatus": "IS_FA",
    "age": 33
+  },
+  {
+   "mlbId": 670242,
+   "name": "Wallner, Matt",
+   "sources": [
+    "elected"
+   ],
+   "age": 29
   },
   {
    "mlbId": 670770,
@@ -2782,6 +2664,14 @@
    "age": 27
   },
   {
+   "mlbId": 672356,
+   "name": "Arias, Gabriel",
+   "sources": [
+    "elected"
+   ],
+   "age": 27
+  },
+  {
    "mlbId": 672578,
    "name": "Hernández, Carlos",
    "sources": [
@@ -2804,24 +2694,6 @@
     "released"
    ],
    "age": 27
-  },
-  {
-   "mlbId": 673357,
-   "name": "Robert Jr., Luis",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 29
-  },
-  {
-   "mlbId": 673490,
-   "name": "Kim, Ha-Seong",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 31
   },
   {
    "mlbId": 673548,
@@ -2857,12 +2729,28 @@
    "age": 28
   },
   {
+   "mlbId": 675627,
+   "name": "Grove, Michael",
+   "sources": [
+    "elected"
+   ],
+   "age": 30
+  },
+  {
    "mlbId": 675659,
    "name": "Jones, Greg",
    "sources": [
     "elected"
    ],
    "age": 29
+  },
+  {
+   "mlbId": 675916,
+   "name": "Karinchak, James",
+   "sources": [
+    "elected"
+   ],
+   "age": 31
   },
   {
    "mlbId": 675989,
@@ -2881,6 +2769,14 @@
    "age": 30
   },
   {
+   "mlbId": 676130,
+   "name": "Buttó, José",
+   "sources": [
+    "elected"
+   ],
+   "age": 29
+  },
+  {
    "mlbId": 676568,
    "name": "Vanasco, Ricky",
    "sources": [
@@ -2897,14 +2793,6 @@
    "age": 30
   },
   {
-   "mlbId": 676572,
-   "name": "Wagaman, Eric",
-   "sources": [
-    "elected"
-   ],
-   "age": 29
-  },
-  {
    "mlbId": 676604,
    "name": "Zuber, Tyler",
    "sources": [
@@ -2913,8 +2801,8 @@
    "age": 32
   },
   {
-   "mlbId": 676680,
-   "name": "Cosgrove, Tom",
+   "mlbId": 676664,
+   "name": "Sears, JP",
    "sources": [
     "elected"
    ],
@@ -2943,6 +2831,14 @@
     "elected"
    ],
    "age": 32
+  },
+  {
+   "mlbId": 676914,
+   "name": "Schneider, Davis",
+   "sources": [
+    "elected"
+   ],
+   "age": 28
   },
   {
    "mlbId": 677008,
@@ -3009,14 +2905,6 @@
    "age": 26
   },
   {
-   "mlbId": 678760,
-   "name": "Leonard, Eddys",
-   "sources": [
-    "elected"
-   ],
-   "age": 26
-  },
-  {
    "mlbId": 680573,
    "name": "Woods Richardson, Simeon",
    "sources": [
@@ -3031,6 +2919,14 @@
     "elected"
    ],
    "age": 30
+  },
+  {
+   "mlbId": 680686,
+   "name": "Gray, Josiah",
+   "sources": [
+    "elected"
+   ],
+   "age": 29
   },
   {
    "mlbId": 680702,
@@ -3049,36 +2945,12 @@
    "age": 30
   },
   {
-   "mlbId": 680737,
-   "name": "Helman, Michael",
-   "sources": [
-    "elected"
-   ],
-   "age": 31
-  },
-  {
    "mlbId": 681084,
    "name": "Andrews, Tanner",
    "sources": [
     "elected"
    ],
    "age": 31
-  },
-  {
-   "mlbId": 681146,
-   "name": "Bride, Jonah",
-   "sources": [
-    "elected"
-   ],
-   "age": 31
-  },
-  {
-   "mlbId": 681168,
-   "name": "Curvelo, Luis",
-   "sources": [
-    "elected"
-   ],
-   "age": 26
   },
   {
    "mlbId": 681546,
@@ -3089,8 +2961,24 @@
    "age": 30
   },
   {
+   "mlbId": 681799,
+   "name": "Roberts, Ethan",
+   "sources": [
+    "elected"
+   ],
+   "age": 29
+  },
+  {
    "mlbId": 681806,
    "name": "Wantz, Andrew",
+   "sources": [
+    "elected"
+   ],
+   "age": 31
+  },
+  {
+   "mlbId": 681807,
+   "name": "Fry, David",
    "sources": [
     "elected"
    ],
@@ -3154,6 +3042,14 @@
    "age": 25
   },
   {
+   "mlbId": 683232,
+   "name": "Mears, Nick",
+   "sources": [
+    "elected"
+   ],
+   "age": 30
+  },
+  {
    "mlbId": 684007,
    "name": "Imanaga, Shota",
    "sources": [
@@ -3195,6 +3091,14 @@
    "age": 29
   },
   {
+   "mlbId": 686796,
+   "name": "Walston, Blake",
+   "sources": [
+    "elected"
+   ],
+   "age": 26
+  },
+  {
    "mlbId": 686823,
    "name": "Brennan, Will",
    "sources": [
@@ -3209,6 +3113,14 @@
     "elected"
    ],
    "age": 28
+  },
+  {
+   "mlbId": 687223,
+   "name": "Palmquist, Carson",
+   "sources": [
+    "elected"
+   ],
+   "age": 26
   },
   {
    "mlbId": 687287,
@@ -3273,6 +3185,14 @@
     "elected"
    ],
    "age": 28
+  },
+  {
+   "mlbId": 697811,
+   "name": "Ross, Dylan",
+   "sources": [
+    "elected"
+   ],
+   "age": 26
   },
   {
    "mlbId": 808970,
