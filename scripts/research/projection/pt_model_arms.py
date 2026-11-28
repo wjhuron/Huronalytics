@@ -19,7 +19,7 @@ Arms (each adds to `full`):
 Reads: RMSE and r by season, wins against `full`, the paired gap with its SE over seasons, and r on the Steamer-matched
 pool (T 2018, 2019, 2021-2025) next to Steamer's own r.
 
-Usage: .venv/bin/python scripts/research/projection/pt_model_arms.py [hit pit]
+Usage: .venv/bin/python scripts/research/projection/pt_model_arms.py [hit pit] [--fast]
 Output: console + data/_proj/_pt_model_arms.json
 """
 import json
@@ -33,70 +33,29 @@ import pt_backtest as PT
 
 P = PT.P
 TARGETS = PT.TARGETS
+FAST = '--fast' in sys.argv     # skip the xgboost arm (about 10 minutes)
 GRID = [(2, 150, 0.05), (2, 400, 0.05), (3, 150, 0.05), (3, 400, 0.05), (4, 150, 0.05), (4, 400, 0.05), (6, 400, 0.05)]
-
-
-def raw_lines(side, y):
-    return {r['id']: r for r in PT.load('lines_pitching' if side == 'pit' else 'lines_hitting', y)}
 
 
 def build(side):
     lo = TARGETS[0] - 10
     S = {y: (PT.pitch_season if side == 'pit' else PT.hit_season)(y) for y in range(lo, TARGETS[-1] + 1)}
-    L = {y: raw_lines(side, y) for y in S}
+    L = {y: PT.raw_lines(side, y) for y in S}
     A = {y: PT.aaa_pt(y, 'outs' if side == 'pit' else 'plateAppearances') for y in S}
-    ptk = 'ip' if side == 'pit' else 'pa'
-    R = {}
-    for T in TARGETS:
-        B = T - 1
-        base = PT.rows(side, S, A, B)
-        out = []
-        for pid, f, y in base:
-            f = dict(f)
-            l = L[B].get(pid) or {}
-            g = int(l.get('gamesPlayed') or 0) * PT.SCALE.get(B, 1)
-            f['g0'] = g
-            f['ptg0'] = f['pt0'] / g if g else 0.0
-            if side == 'pit':
-                f['gs0'] = int(l.get('gamesStarted') or 0) * PT.SCALE.get(B, 1)
-                f['svh0'] = (int(l.get('saves') or 0) + int(l.get('holds') or 0)) * PT.SCALE.get(B, 1)
-            f['career'] = sum((S[B - k].get(pid) or {}).get(ptk, 0.0) for k in range(3, 10))
-            f['sq0'] = np.sqrt(f['pt0'])
-            f['pt0_age'] = f['pt0'] * (f['age'] - 28)
-            f['pt0_pt1'] = f['pt0'] * f['pt1'] / 100.0
-            out.append((pid, f, y))
-        R[T] = out
-    return R
+    return {T: PT.rows_ext(side, S, L, A, T - 1) for T in TARGETS}
 
 
 EXTRA = {
     'pit': {'+games': ['g0', 'ptg0', 'gs0', 'svh0'], '+career': ['career'], '+shape': ['sq0', 'pt0_age', 'pt0_pt1']},
     'hit': {'+games': ['g0', 'ptg0'], '+career': ['career'], '+shape': ['sq0', 'pt0_age', 'pt0_pt1']},
 }
-
-
-def design(R, cols, extra):
-    X0 = PT.design(R, cols)
-    if not extra:
-        return X0
-    return np.column_stack([X0, np.array([[f[c] for c in extra] for _, f, _ in R])])
+design = PT.design_ext
+L2S = [1e-6, 1e-4, 1e-3, 1e-2, 1e-1, 1.0, 10.0, 100.0]
 
 
 def ols(Xtr, Ytr, Xte):
     b, *_ = np.linalg.lstsq(Xtr, Ytr, rcond=None)
     return Xte @ b
-
-
-def logit_fit(X, y, l2=1e-3, it=60):
-    mu = X.mean(axis=0); sd = X.std(axis=0); sd[sd == 0] = 1.0; mu[0] = 0.0; sd[0] = 1.0
-    Z = (X - mu) / sd
-    b = np.zeros(Z.shape[1])
-    for _ in range(it):
-        p = 1 / (1 + np.exp(-Z @ b))
-        W = p * (1 - p) + 1e-9
-        H = Z.T @ (Z * W[:, None]) + l2 * np.eye(Z.shape[1])
-        b = b + np.linalg.solve(H, Z.T @ (y - p) - l2 * b)
-    return lambda Xn: 1 / (1 + np.exp(-((Xn - mu) / sd) @ b))
 
 
 def gbm_pred(Xtr, Ytr, Xte, cfg):
@@ -127,11 +86,9 @@ def run(side):
     for T in TARGETS:
         tr = [t for t in TARGETS if t != T]
         Xtr = np.vstack([X[t] for t in tr]); Ytr = np.concatenate([Y[t] for t in tr])
-        played = (Ytr > 0).astype(float)
-        pf = logit_fit(Xtr, played)
-        m = Ytr > 0
-        b, *_ = np.linalg.lstsq(Xtr[m], Ytr[m], rcond=None)
-        pred['twopart'][T] = np.clip(pf(X[T]) * np.clip(X[T] @ b, 0, cap[T]), 0, cap[T])
+        pred['twopart'][T] = PT.twopart_predict(Xtr, Ytr, X[T], cap[T])
+        if FAST:
+            continue
         # settings chosen inside the training seasons only
         inner = np.zeros(len(GRID))
         for v in tr:
@@ -142,7 +99,29 @@ def run(side):
         ci = int(np.argmin(inner)); chosen[T] = {'cfg': GRID[ci], 'inner_rmse': [float(np.sqrt(x / len(tr))) for x in inner]}
         pred['gbm'][T] = np.clip(gbm_pred(Xtr[:, 1:], Ytr, X[T][:, 1:], GRID[ci]), 0, cap[T])
         print(f'  {side} T {T}: gbm setting {GRID[ci]} (inner RMSE ' + ' '.join(f'{x:.1f}' for x in chosen[T]['inner_rmse']) + ')', flush=True)
-    pred['gbm+full'] = {T: (pred['gbm'][T] + pred['full'][T]) / 2 for T in TARGETS}
+    if FAST:
+        del pred['gbm']
+    else:
+        pred['gbm+full'] = {T: (pred['gbm'][T] + pred['full'][T]) / 2 for T in TARGETS}
+    # the two-part model's one constant (ridge on the logistic) and its column set
+    X0 = {T: design(R[T], cols, []) for T in TARGETS}
+    base_mse = np.array([((pred['full'][T] - Y[T]) ** 2).mean() for T in TARGETS])
+    print(f'  {side}: two-part, held-out MSE against full, % (SE, seasons better) by logistic ridge l2; shipped {PT.LOGIT_L2}')
+    for l2 in L2S:
+        d = []
+        for T in TARGETS:
+            tr = [t for t in TARGETS if t != T]
+            p = PT.twopart_predict(np.vstack([X[t] for t in tr]), np.concatenate([Y[t] for t in tr]), X[T], cap[T], l2)
+            d.append(((p - Y[T]) ** 2).mean())
+        d = 100 * (np.array(d) / base_mse - 1)
+        print(f'     l2 {l2:g}: {d.mean():+.3f} ({d.std(ddof=1)/np.sqrt(len(d)):.2f}, {int((d < 0).sum())}/{len(d)})')
+    d = []
+    for T in TARGETS:
+        tr = [t for t in TARGETS if t != T]
+        p = PT.twopart_predict(np.vstack([X0[t] for t in tr]), np.concatenate([Y[t] for t in tr]), X0[T], cap[T])
+        d.append(((p - Y[T]) ** 2).mean())
+    d = 100 * (np.array(d) / base_mse - 1)
+    print(f'     two-part on the full columns only (no games, career, shape): {d.mean():+.3f} ({d.std(ddof=1)/np.sqrt(len(d)):.2f}, {int((d < 0).sum())}/{len(d)})')
 
     unit = 'IP' if side == 'pit' else 'PA'
     mse = {a: np.array([((pred[a][T] - Y[T]) ** 2).mean() for T in TARGETS]) for a in pred}
@@ -179,8 +158,9 @@ def run(side):
     for lo, hi in zip(bins[:-1], bins[1:]):
         m = (pt0 >= lo) & (pt0 < hi)
         print(f'    [{lo}, {hi if hi < 1e9 else "+"}) n {m.sum():5d} actual {ally[m].mean():6.1f} | ' +
-              '  '.join(f"{a} {(ally[m] - np.concatenate([pred[a][T] for T in TARGETS])[m]).mean():+5.1f}" for a in ('full', '+all', 'gbm', 'twopart')))
-    res['gbm_chosen'] = {str(T): v for T, v in chosen.items()}
+              '  '.join(f"{a} {(ally[m] - np.concatenate([pred[a][T] for T in TARGETS])[m]).mean():+5.1f}" for a in [a for a in ('full', '+all', 'gbm', 'twopart') if a in pred]))
+    if not FAST:
+        res['gbm_chosen'] = {str(T): v for T, v in chosen.items()}
     return res
 
 

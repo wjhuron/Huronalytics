@@ -8,7 +8,7 @@ replacement projected 1, 3 and 5 seasons past BASE, as a RATE.
 Rochester and other Triple-A rows get nothing (per Wally 2026-10-02): the Triple-A bridges are weak.
 
 hpWARtot (2026-10-07) is the one-season TOTAL: hpWAR times projected playing time (hpWAR_pt, IP or PA
-in 2027, from scripts/research/projection/pt_backtest.py; zero playing time counts, so injury and
+in 2027, from the two-part model in scripts/research/projection/pt_backtest.py; zero playing time counts, so injury and
 demotion risk are inside it), over the unit's IP or PA. Next season only (per Wally).
 A pitcher's total reads his BASE start share, not the unit (2026-11-05, pit_role_rep_test.py): RA9 and replacement interpolate between
 the reliever and starter roles. Start-share totals beat the cut on swingmen, r +.09 (SE .03, 4/4), and halve the cut's bias, which ran

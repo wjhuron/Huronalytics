@@ -13,6 +13,15 @@ Arms (each scored per player, unweighted MSE of IP_T or PA_T, OLS refit leaving 
   full     hist + age, age^2 + shrunk quality history + Triple-A PT in B (+ catcher flag for hitters)
 Predictions are clipped to [0, max PT_T in the training seasons].
 
+SHIPPED MODEL (2026-11-28, per Wally): project() is the TWO-PART model, P(plays in T) by a ridge logistic times E(PT | plays)
+by OLS on the players who played, both on the `full` columns plus EXTRA (games and PT per game in B, starts and saves + holds
+for pitchers, MLB PT in B-3..B-9, sqrt(PT_B), PT_B x age, PT_B x PT_B-1). scripts/research/projection/pt_model_arms.py holds the
+test: against `full`, held out by target season, hitters RMSE 129.1 against 131.4 PA (-3.55% MSE, SE .66, 10/10), pitchers 33.07
+against 33.35 IP (-1.58%, SE .53, 9/10). The columns carry most of it (two-part on the `full` columns alone: -.63% and -.40%). The
+logistic ridge is flat from 1e-6 to 1. xgboost on the same columns reads -4.1% and -2.0% and was not taken: the two-part model
+needs no package in the build. Against Steamer's preseason playing time it closes 6 to 15% of the gap in r; the rest is roster news.
+main() below still prints the marcel / hist / full arms, the record of the earlier choice.
+
 Quality (history d^k by PT, shrunk to league at N0 PT):
   pitchers  RA9 and FIP deltas from the season league;  hitters OPS delta.
 Swept 2026-10-07 on the full arm (LOSO RMSE, nested choice validated per season):
@@ -153,19 +162,88 @@ def design(R, cols):
     return np.array(X)
 
 
+# ---- the shipped playing-time model (2026-11-28): two parts on the `full` columns plus games, career and shape columns.
+# pt_model_arms.py: against the one-OLS `full` arm, held out by target season, hitters -3.55% MSE (SE .66, 10/10) and pitchers
+# -1.58% (SE .53, 9/10); it removes the full arm's bias at the edges (no MLB time in B: -15.7 PA to +1.2; 100-300 PA: +14.9 to +2.6).
+EXTRA = {
+    'pit': ['g0', 'ptg0', 'gs0', 'svh0', 'career', 'sq0', 'pt0_age', 'pt0_pt1'],
+    'hit': ['g0', 'ptg0', 'career', 'sq0', 'pt0_age', 'pt0_pt1'],
+}
+LOGIT_L2 = 1e-3     # ridge on the standardized logistic; held-out error is flat from 1e-6 to 1 (pt_model_arms.py l2 sweep)
+
+
+def raw_lines(side, y):
+    return {r['id']: r for r in load('lines_pitching' if side == 'pit' else 'lines_hitting', y)}
+
+
+def rows_ext(side, S, L, A, B):
+    """rows() plus the columns of EXTRA: games and PT per game in B (starts and saves + holds for pitchers), MLB PT summed
+    over B-3..B-9, and three shape terms. S and L must reach back to B - 9."""
+    ptk = 'ip' if side == 'pit' else 'pa'
+    out = []
+    for pid, f, y in rows(side, S, A, B):
+        f = dict(f)
+        l = L[B].get(pid) or {}
+        sc = SCALE.get(B, 1)
+        g = int(l.get('gamesPlayed') or 0) * sc
+        f['g0'] = g
+        f['ptg0'] = f['pt0'] / g if g else 0.0
+        if side == 'pit':
+            f['gs0'] = int(l.get('gamesStarted') or 0) * sc
+            f['svh0'] = (int(l.get('saves') or 0) + int(l.get('holds') or 0)) * sc
+        f['career'] = sum((S[B - k].get(pid) or {}).get(ptk, 0.0) for k in range(3, 10))
+        f['sq0'] = np.sqrt(f['pt0'])
+        f['pt0_age'] = f['pt0'] * (f['age'] - 28)
+        f['pt0_pt1'] = f['pt0'] * f['pt1'] / 100.0
+        out.append((pid, f, y))
+    return out
+
+
+def design_ext(R, cols, extra):
+    X0 = design(R, cols)
+    if not extra:
+        return X0
+    return np.column_stack([X0, np.array([[f[c] for c in extra] for _, f, _ in R])])
+
+
+def logit_fit(X, y, l2=LOGIT_L2, it=60):
+    """Ridge logistic by Newton steps on standardized columns (column 0 is the intercept). Returns a predictor."""
+    mu = X.mean(axis=0); sd = X.std(axis=0); sd[sd == 0] = 1.0; mu[0] = 0.0; sd[0] = 1.0
+    Z = (X - mu) / sd
+    b = np.zeros(Z.shape[1])
+    for _ in range(it):
+        p = 1 / (1 + np.exp(-Z @ b))
+        W = p * (1 - p) + 1e-9
+        H = Z.T @ (Z * W[:, None]) + l2 * np.eye(Z.shape[1])
+        b = b + np.linalg.solve(H, Z.T @ (y - p) - l2 * b)
+    return lambda Xn: 1 / (1 + np.exp(-((Xn - mu) / sd) @ b))
+
+
+def twopart_predict(Xtr, Ytr, Xte, cap, l2=LOGIT_L2):
+    """P(plays in T) x E(PT | plays): the logistic on every row, the OLS on the rows that played."""
+    pf = logit_fit(Xtr, (Ytr > 0).astype(float), l2)
+    m = Ytr > 0
+    b, *_ = np.linalg.lstsq(Xtr[m], Ytr[m], rcond=None)
+    return np.clip(pf(Xte) * np.clip(Xte @ b, 0, cap), 0, cap)
+
+
 def project(side, base):
-    """Fit the full arm on every target season and project T = base + 1 for the base pool.
+    """Fit the two-part model on every target season and project T = base + 1 for the base pool.
     Returns {mlbId: projected IP or PA}."""
-    S = {y: (pitch_season if side == 'pit' else hit_season)(y) for y in range(TARGETS[0] - 3, base + 1)}
+    lo = TARGETS[0] - 10
+    S = {y: (pitch_season if side == 'pit' else hit_season)(y) for y in range(lo, base + 1)}
+    L = {y: raw_lines(side, y) for y in S}
     A = {y: aaa_pt(y, 'outs' if side == 'pit' else 'plateAppearances') for y in S}
     S[base + 1] = {}
-    R = {T: rows(side, S, A, T - 1) for T in TARGETS}
-    cols = ARMS[side]['full']
-    X = np.vstack([design(R[T], cols) for T in TARGETS])
+    cols, extra = ARMS[side]['full'], EXTRA[side]
+    R = {T: rows_ext(side, S, L, A, T - 1) for T in TARGETS}
+    X = np.vstack([design_ext(R[T], cols, extra) for T in TARGETS])
     Y = np.concatenate([np.array([y for _, _, y in R[T]]) for T in TARGETS])
-    beta, *_ = np.linalg.lstsq(X, Y, rcond=None)
-    Rb = rows(side, S, A, base)
-    p = np.clip(design(Rb, cols) @ beta, 0, Y.max())
+    Rb = rows_ext(side, S, L, A, base)
+    p = twopart_predict(X, Y, design_ext(Rb, cols, extra), Y.max())
+    if not np.isfinite(p).all() or len(p) < 300:
+        raise RuntimeError(f'pt_backtest.project({side}): {len(p)} rows, finite {int(np.isfinite(p).sum())}; the season lines are incomplete. '
+                           f'Re-run scripts/research/projection/pull_season_lines.py.')
     return {pid: float(v) for (pid, _, _), v in zip(Rb, p)}
 
 
