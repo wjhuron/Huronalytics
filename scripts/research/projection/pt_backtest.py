@@ -247,6 +247,42 @@ def project(side, base):
     return {pid: float(v) for (pid, _, _), v in zip(Rb, p)}
 
 
+STARTER_SHARE_T = 0.5      # "a starter in T": at least half of his games in T are starts (the SP_SHARE convention of build_hpwar.py)
+
+
+def starter_fit(X, Y, share_t):
+    """E(IP_T | he pitches in T as a starter): OLS on the pitcher-seasons that met the condition. share_t is the start share
+    in T (nan where he did not pitch). Returns the coefficients."""
+    m = (Y > 0) & (share_t >= STARTER_SHARE_T)
+    b, *_ = np.linalg.lstsq(X[m], Y[m], rcond=None)
+    return b
+
+
+def project_stated_starters(base, ids):
+    """Innings in T = base + 1 for pitchers whose NEXT-season role is STATED as starter (ROLE_SP in build_free_agents.py):
+    the shipped chance that he pitches at all x E(IP | he pitches as a starter). pt_stated_starter.py: on swingmen who did
+    start the next season (start share .2-.5 and 8+ starts in B), held out by season, the two-part model read 71 IP against
+    111 actual and this read 110. Conditioning on the target role selects on the outcome, so this is NOT a forecast for a
+    pitcher whose role nobody stated. Returns {mlbId: IP} for the ids found in the base pool."""
+    side = 'pit'
+    lo = TARGETS[0] - 10
+    S = {y: pitch_season(y) for y in range(lo, base + 1)}
+    L = {y: raw_lines(side, y) for y in S}
+    A = {y: aaa_pt(y, 'outs') for y in S}
+    S[base + 1] = {}
+    cols, extra = ARMS[side]['full'], EXTRA[side]
+    R = {T: rows_ext(side, S, L, A, T - 1) for T in TARGETS}
+    X = np.vstack([design_ext(R[T], cols, extra) for T in TARGETS])
+    Y = np.concatenate([np.array([y for _, _, y in R[T]]) for T in TARGETS])
+    sh = np.concatenate([np.array([(S[T].get(pid) or {}).get('gs', np.nan) for pid, _, _ in R[T]]) for T in TARGETS])
+    b = starter_fit(X, Y, sh)
+    pf = logit_fit(X, (Y > 0).astype(float))
+    Rb = rows_ext(side, S, L, A, base)
+    Xb = design_ext(Rb, cols, extra)
+    want = set(ids)
+    return {pid: float(pf(Xb[i:i + 1])[0] * np.clip(Xb[i] @ b, 0, Y.max())) for i, (pid, _, _) in enumerate(Rb) if pid in want}
+
+
 def main():
     out = {}
     for side in ('pit', 'hit'):

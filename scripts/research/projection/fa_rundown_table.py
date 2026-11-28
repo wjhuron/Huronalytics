@@ -24,7 +24,8 @@ import numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 P = os.path.join(ROOT, 'data', '_proj')
 OUTDIR = os.path.expanduser('~/Downloads')
-FA_WOBA = -0.0060
+sys.path.insert(0, ROOT)
+from scripts.builders.build_hpwar import FA_HIT_WOBA as FA_WOBA  # noqa: E402  (the one home; the site applies it too since 2026-11-28)
 UNIT = {'PA600': 600.0, 'SP180': 180.0, 'RP60': 60.0}
 
 

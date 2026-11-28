@@ -55,6 +55,13 @@ SP_SHARE = 0.5     # role cut for the pitcher unit; a convention (a starter is a
 # Below BOTH minimums the rate columns stay blank on the site and the total stays (per Wally 2026-11-03). A display convention,
 # not a measured result: a full-season rate reads as a forecast for a player with almost no sample (Blake Hunt, Joey Estes). The
 # second minimum keeps a hurt regular such as Corbin Burnes. The rates stay in this file, so the rundown tables can still read them.
+# Free-agent hitters (2026-11-28, per Wally: whole site, one season only). A hitter who reached free agency comes in under his
+# one-season projection: -.0061 wOBA with age, experience and season controls (SE .0020, 5 of 6 classes; fa_class_calibration.py,
+# re-measured after the catcher term at -.0061, fa_gap_catcher_term.py). By horizon (fa_gap_horizons.py): -.0071 (SE .0018) at one
+# season, -.0032 (SE .0025) at three, +.0093 (SE .0067) at five, so hpWAR and the total take it and hpWAR3 / hpWAR5 do not.
+# Applied to every hitter in data/free_agents.json; the rate in projections_hitters.csv stays uncorrected, and the record carries
+# faAdj (WAR per 600 PA) so a reader can undo it. The one home of the constant: fa_rundown_table.py imports it.
+FA_HIT_WOBA = -0.0060
 LOW_PA_BASE, LOW_PA_HIST = 100, 300      # hitters: PA in BASE, PA in the batting history (BASE-3..BASE)
 LOW_IP_BASE, LOW_IP_HIST = 30, 200       # pitchers: IP in BASE, IP in BASE-2..BASE
 
@@ -81,19 +88,34 @@ def main():
     meta = json.load(open(os.path.join(ROOT, 'data', 'metadata_rs.json')))
     war, rpw = meta['eraPlusConstants']['war'], meta['hwarConstants']['rpw']
     pt = {'hitters': pt_backtest.project('hit', base), 'pitchers': pt_backtest.project('pit', base)}
+    with open(os.path.join(ROOT, 'data', 'free_agents.json')) as f:
+        fa_ids = {str(e['mlbId']) for e in json.load(f)['players']}
+    fa_adj = FA_HIT_WOBA / meta['hwarConstants']['wobaScale'] * 600 / rpw
+    n_fa_hit = 0
     for r in csv.DictReader(open(os.path.join(P, 'projections_hitters.csv'))):
         rec = {key: num(r.get(f'WAR600_{base + h}')) for h, key in HORIZONS.items()}
         if all(v is None for v in rec.values()):
             continue
+        if r['mlbId'] in fa_ids and rec['hpWAR'] is not None:
+            rec['hpWAR'] = round(rec['hpWAR'] + fa_adj, 2)
+            rec['faAdj'] = round(fa_adj, 3)
+            n_fa_hit += 1
         rec['unit'] = 'PA600'
         rec['low'] = num(r.get('pa_2026')) < LOW_PA_BASE and num(r.get('pa_2024_26')) < LOW_PA_HIST
         rec['thin'] = r.get('thin_age_support') or ''
         add_total(rec, pt['hitters'].get(int(r['mlbId'])))
         hitters[r['mlbId']] = rec
+    print(f'free-agent hitter correction ({FA_HIT_WOBA} wOBA = {fa_adj:+.3f} WAR per 600 PA, one season only): {n_fa_hit} hitters')
+    if n_fa_hit < 50:
+        raise RuntimeError(f'hpWAR build: only {n_fa_hit} free-agent hitters matched; data/free_agents.json is short. Rebuild it with scripts/builders/build_free_agents.py.')
     # A free agent with a stated SP role (ROLE_SP in build_free_agents.py, per Wally 2026-11-28) is projected as a full
-    # starter: the SP180 unit and a start share of 1 in the total. His projected innings stay the playing-time model's.
+    # starter: the SP180 unit and a start share of 1 in the total.
     with open(os.path.join(ROOT, 'data', 'free_agents.json')) as f:
         stated_sp = {str(e['mlbId']) for e in json.load(f)['players'] if e.get('role') == 'SP'}
+    # His innings too (2026-11-28, per Wally): the playing-time model reads a swingman's base season and does not know the stated
+    # role, so it ran 32 to 40 IP low on swingmen who did start the next season (pt_stated_starter.py). The chance he pitches at
+    # all stays in, so the total still carries the risk of zero innings.
+    stated_ip = pt_backtest.project_stated_starters(base, {int(i) for i in stated_sp})
     n_stated = 0
     for r in csv.DictReader(open(os.path.join(P, 'projections_pitchers.csv'))):
         share = num(r.get('gs_share_2026'))
@@ -107,12 +129,17 @@ def main():
         rec['unit'] = 'SP180' if sp else 'RP60'
         rec['low'] = num(r.get('ip_2026')) < LOW_IP_BASE and num(r.get('ip_2024_26')) < LOW_IP_HIST
         rec['thin'] = r.get('thin_age_support') or ''
-        add_total(rec, pt['pitchers'].get(int(r['mlbId'])))
+        ip = pt['pitchers'].get(int(r['mlbId']))
+        if r['mlbId'] in stated_sp:
+            if int(r['mlbId']) not in stated_ip:
+                raise RuntimeError(f"hpWAR build: stated starter {r['mlbId']} is not in the playing-time pool; check ROLE_SP in build_free_agents.py")
+            ip = stated_ip[int(r['mlbId'])]
+        add_total(rec, ip)
         if rec['pt'] is not None and rec['hpWAR'] is not None:
             ra = num(r['RA9_RP_2027']) + share * (num(r['RA9_SP_2027']) - num(r['RA9_RP_2027']))
             repl = war['replRp'] + share * (war['replSp'] - war['replRp'])
             rec['share'] = round(share, 3)
-            rec['tot'] = round(((war['lgRA9'] - ra) / rpw + repl) * pt['pitchers'][int(r['mlbId'])] / 9, 2)
+            rec['tot'] = round(((war['lgRA9'] - ra) / rpw + repl) * ip / 9, 2)
         if r['mlbId'] in stated_sp:
             rec['roleStated'] = 'SP'
         pitchers[r['mlbId']] = rec
