@@ -554,5 +554,7 @@ def apply_hpwar(pitcher_rows, hitter_rows, aaa_teams=('ROC', 'AAA')):
         counts[side] = n
     print(f"  hpWAR (static, base {src['base']}, built {src['built']}): {counts['hitters']} hitter rows, "
           f"{counts['pitchers']} pitcher rows; MLB rows without a projection stay blank")
+    # faHitAdj (WAR per 600 PA): the free-agent hitter correction, which the SITE applies to hitters on data/free_agents.json
+    # (js/data.js applyFreeAgentHitterAdj). A file built before 2026-11-28 has no key and holds the correction in its rows.
     return {'base': src['base'], 'targets': src['targets'], 'built': src['built'], 'spShare': src['spShare'],
-            'rows': counts}
+            'faHitAdj': src.get('faHitAdj'), 'rows': counts}

@@ -59,8 +59,11 @@ SP_SHARE = 0.5     # role cut for the pitcher unit; a convention (a starter is a
 # one-season projection: -.0061 wOBA with age, experience and season controls (SE .0020, 5 of 6 classes; fa_class_calibration.py,
 # re-measured after the catcher term at -.0061, fa_gap_catcher_term.py). By horizon (fa_gap_horizons.py): -.0071 (SE .0018) at one
 # season, -.0032 (SE .0025) at three, +.0093 (SE .0067) at five, so hpWAR and the total take it and hpWAR3 / hpWAR5 do not.
-# Applied to every hitter in data/free_agents.json; the rate in projections_hitters.csv stays uncorrected, and the record carries
-# faAdj (WAR per 600 PA) so a reader can undo it. The one home of the constant: fa_rundown_table.py imports it.
+# The SITE applies it, not this file (2026-11-28, per Wally: a change to the free-agent list must not need a pipeline run). This
+# file and the leaderboard rows hold the UNCORRECTED hpWAR and total; the file's top-level `faHitAdj` (WAR per 600 PA) reaches
+# metadata.hpwarMeta through apply_hpwar, and js/data.js (applyFreeAgentHitterAdj) subtracts it for every hitter on
+# data/free_agents.json when the hitter rows load. A reader of this file or of a leaderboard JSON sees the uncorrected value.
+# The one home of the constant: fa_rundown_table.py imports it.
 FA_HIT_WOBA = -0.0060
 LOW_PA_BASE, LOW_PA_HIST = 100, 300      # hitters: PA in BASE, PA in the batting history (BASE-3..BASE)
 LOW_IP_BASE, LOW_IP_HIST = 30, 200       # pitchers: IP in BASE, IP in BASE-2..BASE
@@ -97,15 +100,14 @@ def main():
         if all(v is None for v in rec.values()):
             continue
         if r['mlbId'] in fa_ids and rec['hpWAR'] is not None:
-            rec['hpWAR'] = round(rec['hpWAR'] + fa_adj, 2)
-            rec['faAdj'] = round(fa_adj, 3)
-            n_fa_hit += 1
+            n_fa_hit += 1            # counted only: the site applies the correction
         rec['unit'] = 'PA600'
         rec['low'] = num(r.get('pa_2026')) < LOW_PA_BASE and num(r.get('pa_2024_26')) < LOW_PA_HIST
         rec['thin'] = r.get('thin_age_support') or ''
         add_total(rec, pt['hitters'].get(int(r['mlbId'])))
         hitters[r['mlbId']] = rec
-    print(f'free-agent hitter correction ({FA_HIT_WOBA} wOBA = {fa_adj:+.3f} WAR per 600 PA, one season only): {n_fa_hit} hitters')
+    print(f'free-agent hitter correction ({FA_HIT_WOBA} wOBA = {fa_adj:+.3f} WAR per 600 PA, one season only), applied by the site: '
+          f'{n_fa_hit} hitters on the list today')
     if n_fa_hit < 50:
         raise RuntimeError(f'hpWAR build: only {n_fa_hit} free-agent hitters matched; data/free_agents.json is short. Rebuild it with scripts/builders/build_free_agents.py.')
     # A free agent with a stated SP role (ROLE_SP in build_free_agents.py, per Wally 2026-11-28) is projected as a full
@@ -152,7 +154,7 @@ def main():
         raise RuntimeError(f'hpWAR build: {len(hitters)} hitters / {len(pitchers)} pitchers; the projection inputs are '
                            f'incomplete. Re-run the pulls listed in this file docstring.')
     out = {'base': base, 'targets': {key: base + h for h, key in HORIZONS.items()}, 'built': date.today().isoformat(),
-           'spShare': SP_SHARE, 'hitters': hitters, 'pitchers': pitchers}
+           'spShare': SP_SHARE, 'faHitAdj': round(fa_adj, 3), 'hitters': hitters, 'pitchers': pitchers}
     tmp = OUT + '.tmp'
     with open(tmp, 'w') as f:
         json.dump(out, f, separators=(',', ':'), sort_keys=True)

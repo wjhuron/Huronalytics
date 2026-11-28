@@ -22,12 +22,37 @@ const DataStore = {
   // Free Agents filter. data/free_agents.json is built locally by
   // scripts/builders/build_free_agents.py (FanGraphs tracker + the released
   // and elected-FA lists) and committed by hand, so it moves without a
-  // pipeline stamp: fetch with no-cache instead of the ?v= tag. Loaded only
-  // when the filter is first used. On failure the set stays null and the
+  // pipeline stamp: fetch with no-cache instead of the ?v= tag. Loaded with
+  // the tables chunk (the free-agent hitter correction below needs it on
+  // every page). On failure the set stays null and the
   // promise rejects; the caller resets the control rather than showing
   // every player under a "Free Agents" label.
   freeAgentIds: null,
   freeAgentInfo: null,
+
+  // Free-agent hitter correction. A hitter who reached free agency comes in
+  // under his one-season projection, so hpWAR Full and hpWAR (the total) read
+  // lower for every hitter on data/free_agents.json. The shipped rows hold the
+  // UNCORRECTED values and metadata.hpwarMeta.faHitAdj holds the size (WAR per
+  // 600 PA, scripts/builders/build_hpwar.py FA_HIT_WOBA); it is applied here,
+  // once, when the hitter rows load, so a change to the list needs no pipeline
+  // run. The 3 and 5 year values do not take it. An artifact with no faHitAdj
+  // already has the correction in its rows, so nothing is applied.
+  applyFreeAgentHitterAdj: function () {
+    var adj = this.rs.metadata && this.rs.metadata.hpwarMeta && this.rs.metadata.hpwarMeta.faHitAdj;
+    var ids = this.freeAgentIds, rows = this.rs.hitterData;
+    if (typeof adj !== 'number' || !ids || !rows) return 0;
+    var n = 0;
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      if (r._faAdj != null || ids[r.mlbId] !== true || r.hpWAR_unit == null) continue;
+      if (r.hpWAR != null) r.hpWAR = Math.round((r.hpWAR + adj) * 100) / 100;
+      if (r.hpWARtot != null && r.hpWAR_pt != null) r.hpWARtot = Math.round((r.hpWARtot + adj * r.hpWAR_pt / 600) * 100) / 100;
+      r._faAdj = adj;
+      n++;
+    }
+    return n;
+  },
 
   // Hand splits (pipeline/splits.py): the vs-L / vs-R values of the columns the
   // site cannot rebuild from microData (wRC+, BB+, SD+, CT+, Process+, bat
@@ -281,10 +306,18 @@ const DataStore = {
   // correct without knowing tables exist.
   _loadTables: function () {
     var self = this;
-    this._fetchGz('data_tables.json.gz').then(function (rd) {
+    // The free-agent list loads beside the tables, so the hitter rows are
+    // corrected before any view reads them. If the list fails, the rows stay
+    // uncorrected and the console says so.
+    var fa = this.loadFreeAgents().catch(function (e) {
+      console.error('Free-agent list failed to load; free-agent hitters show the uncorrected hpWAR:', e);
+    });
+    Promise.all([this._fetchGz('data_tables.json.gz'), fa]).then(function (both) {
+      var rd = both[0];
       self.rs.pitchData = rd.pitchData || [];
       self.rs.hitterData = rd.hitterData || [];
       self.rs.hitterPitchData = rd.hitterPitchData || [];
+      self.applyFreeAgentHitterAdj();
       self.updateGlobals();
       self.tablesReady = true;
       var cbs = self._tablesCallbacks; self._tablesCallbacks = [];
