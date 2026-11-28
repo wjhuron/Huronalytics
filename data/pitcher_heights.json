@@ -1021,6 +1021,7 @@
 "Herget, Jimmy": 75.0,
 "Herget, Kevin": 70.0,
 "Hernaiz, Darell": 71.0,
+"Hernandez, Herick": 70.0,
 "Hernandez, Jose E.": 75.0,
 "Hernandez, Nick": 73.0,
 "Hern\u00e1ndez, Carlos": 76.0,
@@ -5758,6 +5759,9 @@
 ],
 "Hernaiz, Darell": [
 687231
+],
+"Hernandez, Herick": [
+803349
 ],
 "Hernandez, Jose E.": [
 669796
@@ -10774,5 +10778,5 @@
 ]
 },
 "league_mean": 73.75,
-"n": 2691
+"n": 2692
 }

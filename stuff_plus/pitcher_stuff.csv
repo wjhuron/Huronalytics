@@ -5046,6 +5046,12 @@ pitcher,team,pitch_type,rawmean,n,stuff_mean,support,low_support,atom_sum,atom_n
 "Harper, Daniel",AAA,CH,98.19136289511184,4,98.0,1.2147,False,392.0,4
 "Harper, Daniel",AAA,FC,113.21249223748246,2,113.0,1.1525,False,226.0,2
 "Harper, Daniel",AAA,FF,97.33430536580514,8,97.4,0.8534,False,779.0,8
+"Harris, Hayden",NEW,CU,85.54765594937398,1,86.0,,False,86.0,1
+"Harris, Hayden",NEW,FC,91.32470340666417,98,91.3,,False,8946.0,98
+"Harris, Hayden",NEW,FF,95.89137813700616,673,95.9,,False,64538.0,673
+"Harris, Hayden",NEW,FS,86.6612767951558,7,86.9,,False,608.0,7
+"Harris, Hayden",NEW,SI,105.02195124812079,7,104.9,,False,734.0,7
+"Harris, Hayden",NEW,ST,94.49946009035847,155,94.5,,False,14649.0,155
 "Harrison, Devereaux",AAA,CU,91.45559383215473,17,91.5,1.5327,False,1555.0,17
 "Harrison, Devereaux",AAA,FC,85.23213692170586,14,85.2,1.2741,False,1193.0,14
 "Harrison, Devereaux",AAA,FF,92.7085637955172,65,92.7,0.8353,False,6025.0,65
@@ -5065,6 +5071,8 @@ pitcher,team,pitch_type,rawmean,n,stuff_mean,support,low_support,atom_sum,atom_n
 "Herget, Kevin",AAA,CH,103.37898370004699,19,103.5,0.9314,False,1966.0,19
 "Herget, Kevin",AAA,FC,85.23007526369545,19,85.2,1.0763,False,1619.0,19
 "Herget, Kevin",AAA,FF,77.14847620769632,25,77.1,0.7576,False,1927.0,25
+"Hernandez, Herick",NEW,FF,103.84507939864646,1,104.0,,False,104.0,1
+"Hernandez, Herick",NEW,SL,95.07904741041064,1,95.0,,False,95.0,1
 "Hernández, Carlos",NEW,CU,90.44167223223563,10,90.4,0.8437,False,904.0,10
 "Hernández, Carlos",NEW,FF,102.95927225327108,200,103.0,0.5093,False,20590.0,200
 "Hernández, Carlos",NEW,FS,105.16245610402758,63,105.2,1.3899,False,6625.0,63
