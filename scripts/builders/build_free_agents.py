@@ -300,8 +300,8 @@ HAND_ADDED = {
     677161: ('Zack Kelly', 'released'),
     693312: ('Kyle Nicolas', 'released'),
     # Elected MLB FA/Non-tendered on 2026-11-20 with no New Team and a 2026 MLB row, on the offseason sheet read 2026-11-28
-    # (per Wally: anyone in a departure column with no New Team is kept or added). Morel and De La Cruz were in SIGNED
-    # (under contract, 2026-11-05) until their clubs non-tendered them.
+    # (per Wally: anyone in a departure column with no New Team is kept or added). De La Cruz was in SIGNED
+    # (under contract, 2026-11-05) until PHI non-tendered him.
     672356: ('Gabriel Arias', 'elected'),
     676130: ('José Buttó', 'elected'),
     518585: ('Fernando Cruz', 'elected'),
@@ -316,7 +316,6 @@ HAND_ADDED = {
     675916: ('James Karinchak', 'elected'),
     663616: ('Trevor Larnach', 'elected'),
     683232: ('Nick Mears', 'elected'),
-    666624: ('Christopher Morel', 'elected'),
     641927: ('Bailey Ober', 'elected'),
     687223: ('Carson Palmquist', 'elected'),
     670042: ('Luke Raley', 'elected'),
@@ -336,6 +335,7 @@ REMOVED = {
     623454: 'Drew Anderson',
     657675: 'Rudy Martin Jr., per Wally 2026-11-05',
     687134: 'Bradley Blalock, per Wally 2026-11-05',
+    666624: 'Christopher Morel, per Wally 2026-11-28 (non-tendered by NYM 2026-11-20, no New Team on the offseason sheet)',
 }
 BASE_SEASON = 2026          # the season just played; ages are for BASE_SEASON + 1
 PITCHER_POS = {'P', 'SP', 'RP', 'RHP', 'LHP'}
