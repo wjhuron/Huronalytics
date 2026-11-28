@@ -349,6 +349,7 @@ REMOVED = {
     607259: 'Nick Martinez, per Wally 2026-11-28',
     656288: 'Griffin Canning, per Wally 2026-11-28 (he keeps his stated SP role for hpWAR: ROLE_SP)',
     670970: 'Adrian Morejon, per Wally 2026-11-28',
+    681911: 'Alex Vesia, per Wally 2026-11-28',
 }
 # Role stated by hand, per Wally 2026-11-28: these pitchers read SP on the Free Agents tab and take the starter hpWAR
 # (scripts/builders/build_hpwar.py reads `role` from the JSON), although under half of their 2026 games were starts. The
