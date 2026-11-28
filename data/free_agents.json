@@ -1,6 +1,14 @@
 {
  "generatedAt": "2026-11-28",
  "ageSeason": 2027,
+ "statedRoles": {
+  "571945": "SP",
+  "607200": "SP",
+  "615698": "SP",
+  "650644": "SP",
+  "656288": "SP",
+  "680573": "SP"
+ },
  "players": [
   {
    "mlbId": 445276,
@@ -769,15 +777,6 @@
    "fgStatus": "IS_FA",
    "age": 34,
    "role": "SP"
-  },
-  {
-   "mlbId": 607259,
-   "name": "Martinez, Nick",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 36
   },
   {
    "mlbId": 607455,
@@ -1565,16 +1564,6 @@
    ],
    "fgStatus": "IS_FA",
    "age": 30
-  },
-  {
-   "mlbId": 656288,
-   "name": "Canning, Griffin",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 31,
-   "role": "SP"
   },
   {
    "mlbId": 656413,
@@ -2542,15 +2531,6 @@
    ],
    "fgStatus": "IS_FA",
    "age": 34
-  },
-  {
-   "mlbId": 670970,
-   "name": "Morejon, Adrian",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 28
   },
   {
    "mlbId": 671083,

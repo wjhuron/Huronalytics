@@ -113,7 +113,7 @@ def main():
     # A free agent with a stated SP role (ROLE_SP in build_free_agents.py, per Wally 2026-11-28) is projected as a full
     # starter: the SP180 unit and a start share of 1 in the total.
     with open(os.path.join(ROOT, 'data', 'free_agents.json')) as f:
-        stated_sp = {str(e['mlbId']) for e in json.load(f)['players'] if e.get('role') == 'SP'}
+        stated_sp = {i for i, role in json.load(f)['statedRoles'].items() if role == 'SP'}   # on the list or not
     # His innings too (2026-11-28, per Wally): the playing-time model reads a swingman's base season and does not know the stated
     # role, so it ran 32 to 40 IP low on swingmen who did start the next season (pt_stated_starter.py). The chance he pitches at
     # all stays in, so the total still carries the risk of zero innings.

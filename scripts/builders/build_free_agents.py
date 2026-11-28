@@ -339,10 +339,15 @@ REMOVED = {
     683079: 'Omar Martinez, per Wally 2026-11-28',
     641816: 'Tyler Mahle, per Wally 2026-11-28',
     643289: 'Mauricio Dubón, per Wally 2026-11-28',
+    607259: 'Nick Martinez, per Wally 2026-11-28',
+    656288: 'Griffin Canning, per Wally 2026-11-28 (he keeps his stated SP role for hpWAR: ROLE_SP)',
+    670970: 'Adrian Morejon, per Wally 2026-11-28',
 }
 # Role stated by hand, per Wally 2026-11-28: these pitchers read SP on the Free Agents tab and take the starter hpWAR
 # (scripts/builders/build_hpwar.py reads `role` from the JSON), although under half of their 2026 games were starts. The
 # season leaderboard keeps the role from the games played. One home: this dict.
+# A pitcher taken off the list stays here if his projection must stay a starter's (Canning, 2026-11-28): the JSON's top-level
+# `statedRoles` carries every id in this dict, on the list or not, and build_hpwar.py reads that; `role` on a player is the tab label.
 ROLE_SP = {
     650644: 'Aaron Civale',
     615698: 'Cal Quantrill',
@@ -519,9 +524,9 @@ def write_out(players):
     """Stamp ages and write the JSON atomically. Returns the count with no birth date."""
     births = birth_dates()
     no_birth = 0
-    missing = [n for mid, n in ROLE_SP.items() if mid not in players]
-    if missing:
-        print(f'WARNING: ROLE_SP names a player who is not on the list (role not written): {missing}')
+    off_list = [n for mid, n in ROLE_SP.items() if mid not in players]
+    if off_list:
+        print(f'ROLE_SP pitchers who are not on the list (starter hpWAR kept through statedRoles, no tab label): {off_list}')
     for mid, e in players.items():
         b = births.get(mid)
         e['age'] = baseball_age(b, BASE_SEASON + 1) if b else None
@@ -531,6 +536,7 @@ def write_out(players):
             e.pop('role', None)
         no_birth += b is None
     out = {'generatedAt': date.today().isoformat(), 'ageSeason': BASE_SEASON + 1,
+           'statedRoles': {str(mid): 'SP' for mid in sorted(ROLE_SP)},
            'players': sorted(players.values(), key=lambda e: e['mlbId'])}
     fd, tmp_path = tempfile.mkstemp(dir=DATA, suffix='.json')
     with os.fdopen(fd, 'w') as f:
