@@ -32,6 +32,13 @@ Hand decisions live by id in SIGNED, RETIRED, REMOVED, MLBPA_XXB and HAND_ADDED.
 other list changes reaching the JSON:
 
     python3 scripts/builders/build_free_agents.py --overrides-only
+
+To take players off the list by hand (a name as the list spells it, or an MLB id; several at once):
+
+    python3 scripts/builders/build_free_agents.py --remove "Alex Vesia" 643289 --push
+
+It adds each player to REMOVED in this file, rebuilds the JSON from the hand decisions, and with --push commits the two files and
+pushes. The site reads the JSON directly, so the change is live at the push; no pipeline run is needed, unless the player is in ROLE_SP.
 """
 import argparse
 import glob
@@ -573,6 +580,77 @@ def overrides_only():
     print(f'Wrote {len(players)} players (was {n0}), {no_birth} without a birth date')
 
 
+def resolve_on_list(token, players):
+    """An MLB id or a name -> the list entry. The name is matched against the LIST (its entries carry the id), never against the
+    leaderboard. No match or more than one match stops the run."""
+    if token.isdigit():
+        e = players.get(int(token))
+        if not e:
+            sys.exit(f'--remove {token}: no player with that id is on the list. Nothing written.')
+        return e
+    want = norm_name(token)
+    hits = [e for e in players.values() if norm_name(' '.join(reversed(e['name'].split(', ', 1)))) == want or norm_name(e['name']) == want]
+    if len(hits) != 1:
+        near = sorted(e['name'] for e in players.values() if want.split()[-1] in norm_name(e['name']))[:8] if want else []
+        sys.exit(f'--remove "{token}": {len(hits)} players on the list match that name. Nothing written.'
+                 + (f' Close names: {near}. Use the MLB id.' if near else ' Use the MLB id.'))
+    return hits[0]
+
+
+def remove_players(tokens, note, push):
+    """Add players to REMOVED in this source file, rebuild the JSON, and with push commit and push the two files."""
+    with open(OUT) as f:
+        players = {e['mlbId']: e for e in json.load(f)['players']}
+    picked = []
+    for t in tokens:
+        e = resolve_on_list(t.strip(), players)
+        if e['mlbId'] not in [p['mlbId'] for p in picked]:
+            picked.append(e)
+    src_path = os.path.abspath(__file__)
+    with open(src_path, encoding='utf-8') as f:
+        src = f.read()
+    start = src.index('\nREMOVED = {\n')
+    end = src.index('\n}\n', start)                 # the closing brace of the REMOVED block
+    why = f'per Wally {date.today().isoformat()}' + (f' ({note})' if note else '')
+    lines = ''
+    for e in picked:
+        last, first = (e['name'].split(', ', 1) + [''])[:2]
+        label = f'{first} {last}'.strip() + ', ' + why
+        lines += f'\n    {e["mlbId"]}: {label!r},'
+        REMOVED[e['mlbId']] = label
+    new_src = src[:end] + lines + src[end:]
+    import ast
+    ast.parse(new_src)                               # never write a file that does not parse
+    fd, tmp_path = tempfile.mkstemp(dir=os.path.dirname(src_path), suffix='.py')
+    with os.fdopen(fd, 'w', encoding='utf-8') as f:
+        f.write(new_src)
+    os.replace(tmp_path, src_path)
+    overrides_only()
+    for e in picked:
+        if e['mlbId'] in ROLE_SP:
+            print(f'NOTE: {e["name"]} is in ROLE_SP, so his hpWAR stays a starter\'s. To end that, delete him from ROLE_SP, '
+                  f'then run scripts/builders/build_hpwar.py and the workflow.')
+    names = ', '.join(e['name'] for e in picked)
+    rel = [os.path.relpath(src_path, ROOT), os.path.relpath(OUT, ROOT)]
+    msg = f'Free agents: remove {names} per Wally'
+    if not push:
+        print('Not pushed. To publish:\n    git commit -m ' + repr(msg) + ' -- ' + ' '.join(rel) + '\n    git push')
+        return
+    # A push while an update-leaderboard run is in flight can make that run fail at its commit step (CLAUDE.md).
+    runs = subprocess.run(['gh', 'run', 'list', '--workflow', 'update-leaderboard.yml', '-L', '3', '--json', 'status', '-q', '.[].status'],
+                          capture_output=True, text=True)
+    if runs.returncode != 0:
+        sys.exit(f'Files written, NOT pushed: could not read the workflow state ({runs.stderr.strip()}). Commit and push by hand when no run is in flight.')
+    if any(st in ('queued', 'in_progress', 'waiting', 'requested', 'pending') for st in runs.stdout.split()):
+        sys.exit('Files written, NOT pushed: an update-leaderboard run is in flight. Commit and push when it is green:\n'
+                 '    git commit -m ' + repr(msg) + ' -- ' + ' '.join(rel) + '\n    git push')
+    for cmd in (['git', 'commit', '-q', '-m', msg, '--'] + rel, ['git', 'push', '-q']):
+        r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+        if r.returncode != 0:
+            sys.exit(f'{" ".join(cmd[:2])} failed, the change is NOT live: {(r.stderr or r.stdout).strip()}')
+    print(f'Committed and pushed. Live now: {names} off the free-agent list.')
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     # The tracker for the class being built, by year: Downloads also holds past trackers
@@ -582,7 +660,14 @@ def main():
     ap.add_argument('--elected', default=os.path.join(DOWNLOADS, 'elected fa.numbers'))
     ap.add_argument('--overrides-only', action='store_true',
                     help='apply SIGNED, RETIRED, REMOVED, MLBPA_XXB and HAND_ADDED to the current JSON and stop; reads no source list')
+    ap.add_argument('--remove', nargs='+', metavar='NAME_OR_ID',
+                    help='take these players off the list: adds them to REMOVED in this file and rebuilds the JSON; reads no source list')
+    ap.add_argument('--note', default='', help='with --remove: a short reason kept beside the name in REMOVED')
+    ap.add_argument('--push', action='store_true', help='with --remove: commit the two files and push (refused while a site run is in flight)')
     args = ap.parse_args()
+    if args.remove:
+        remove_players(args.remove, args.note, args.push)
+        return
     if args.overrides_only:
         overrides_only()
         return
