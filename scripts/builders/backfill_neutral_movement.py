@@ -16,7 +16,11 @@ Steps
   4. DRY RUN by default. APPLY=1 writes, after saving the current x columns to
      data/_xcol_backup_<timestamp>.pkl. Writes are USER_ENTERED, one column range per call.
 
-The dry run touches no sheet. It does write the upgraded sidecar unless NO_SIDECAR=1.
+The dry run touches no sheet and does not save the sidecar. An APPLY run saves it unless
+NO_SIDECAR=1.
+
+Every x cell is rewritten from the row's own raw values. A cell whose value moves by more than
+LARGE_CHANGE_IN is listed in a dated CSV in ~/Downloads for a look; it is still written.
 
 Usage:
     python3 scripts/builders/backfill_neutral_movement.py            # dry run
@@ -47,30 +51,20 @@ SIDECAR = os.path.join(ROOT, 'data', 'game_weather_rs.json')
 FEED = ('https://statsapi.mlb.com/api/v1.1/game/{pk}/feed/live?fields=gameData,datetime,dateTime,'
         'weather,temp,condition,wind,venue,id,name,location,elevation,defaultCoordinates,latitude,longitude')
 APPLY = os.environ.get('APPLY') == '1'
-# One file per run. A fixed name was overwritten by every run, so the list of
-# held cells from an earlier run was lost with no trace (PITCH_ROW_LIFECYCLE.md, R8).
-HELD_CSV = os.path.expanduser(
-    f"~/Downloads/neutral_backfill_held_rows_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv")
-
-
-# Games whose held cells were reviewed and RELEASED (Wally, 2026-11-20): the x value was
-# the wrong side. 816387 (2026-08-27, NEW tab): the feed reported 8 F, the old model
-# turned that into a factor of 0.875, and all 61 held cells there equal 0.875 x raw
-# while the raw values match the feed.
-RELEASED_GAMES = {'816387'}
-
-
-def old_x_disagrees(raw, old):
-    """True when the x value on the sheet is not the raw value times any factor the old
-    density model could produce (0.90 to 1.40; Mexico City is about 1.35). Such a cell was
-    edited by hand on one side only, so recomputing x from raw would overwrite a decision
-    (2026-11-20 dry run: 131 cells, e.g. a four-seam with raw HorzBrk -13.1 and x 5.3).
-    Those cells are HELD: left as they are and listed for review. The band is a convention."""
-    if raw is None or old is None:
-        return False
-    if abs(raw) < 2.0:
-        return abs(old - raw) > 1.0
-    return not (0.90 <= old / raw <= 1.40)
+# Cells whose x value moves by more than this are LISTED for a look (one dated CSV per run),
+# and still written. The number is a reporting convention, not a gate: 1.0 in is far above any
+# change a weather revision produces (2026-11-20 backfill: p95 of |new - old| under 0.5 in).
+#
+# Until 2026-11-29 such cells were HELD (left as they were) when old x over raw fell outside
+# 0.90 to 1.40. That band described the OLD density model, x = raw times one factor, and it
+# protected cells hand-edited on one side during the move to nm1 (131 cells, reviewed
+# 2026-11-20). Under nm1 a valid cell sits outside the band on 0.75% of IVB and 1.8% of HB
+# rows (Coors first), so the hold froze correct cells: after a raw value was corrected, its x
+# could not follow. An x value is a function of the raw value and the air, so it always
+# follows now (scripts/audits/PITCH_ROW_LIFECYCLE.md, R8).
+LARGE_CHANGE_IN = 1.0
+LARGE_CSV = os.path.expanduser(
+    f"~/Downloads/neutral_backfill_large_changes_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv")
 SEED_DIR = os.environ.get('SEED_DIR')
 NEED = ('PitchID', 'Throws', 'RTilt', 'Velocity', 'IndVertBrk', 'HorzBrk', 'xIndVrtBrk', 'xHorzBrk')
 
@@ -212,7 +206,7 @@ def main():
               f'{" ..." if len(no_elev) > 12 else ""}. Add the parks to VENUE_ELEVATION_FT_OVERRIDE.')
 
     plans, backup, deltas, modes, total = [], {}, {'xIndVrtBrk': [], 'xHorzBrk': []}, Counter(), 0
-    held = []
+    large = []
     for ws, tab, rows, ci in tab_rows:
         n = len(rows) - 1
         new = {'xIndVrtBrk': [['xIndVrtBrk']], 'xHorzBrk': [['xHorzBrk']]}
@@ -237,11 +231,9 @@ def main():
                     continue
                 val = round(val, 1)
                 was_f = sf(was)
-                if pk not in RELEASED_GAMES and old_x_disagrees(raw, was_f):
-                    held.append((tab, pid, cell('Game Date') if 'Game Date' in ci else '', cell('Pitcher') if 'Pitcher' in ci else '',
-                                 cell('Pitch Type') if 'Pitch Type' in ci else '', key, raw, was_f, val))
-                    new[key].append([was_f])
-                    continue
+                if was_f is not None and abs(was_f - val) > LARGE_CHANGE_IN:
+                    large.append((tab, pid, cell('Game Date') if 'Game Date' in ci else '', cell('Pitcher') if 'Pitcher' in ci else '',
+                                  cell('Pitch Type') if 'Pitch Type' in ci else '', key, raw, was_f, val))
                 new[key].append([val])
                 if was_f is None or abs(was_f - val) > 0.049:
                     changed += 1
@@ -259,20 +251,14 @@ def main():
             ds = sorted(ds)
             print(f'{key} change (new - old, inches): min {ds[0]:.1f}  p5 {ds[len(ds) // 20]:.1f}  median {ds[len(ds) // 2]:.1f}  '
                   f'p95 {ds[-len(ds) // 20]:.1f}  max {ds[-1]:.1f}')
-    if held:
+    if large:
         import csv
-        with open(HELD_CSV, 'w', newline='') as f:
+        with open(LARGE_CSV, 'w', newline='') as f:
             w = csv.writer(f)
-            w.writerow(['Tab', 'PitchID', 'Game Date', 'Pitcher', 'Pitch Type', 'Column', 'Raw', 'x on sheet (kept)', 'x from model',
-                        'kept differs from model'])
-            w.writerows(h + ('yes' if abs(h[7] - h[8]) > 0.049 else 'no',) for h in held)
-        # The band was set for the OLD density model (x = raw times one factor). The nm1
-        # model puts valid cells outside it (2026-11-29 pickle: 0.75% of IVB and 1.8% of HB
-        # rows, Coors first), so most held cells already hold the model's value and need no
-        # review. The ones that differ are the ones to read.
-        n_diff = sum(1 for h in held if abs(h[7] - h[8]) > 0.049)
-        print(f'HELD: {len(held)} cells whose x value disagrees with the raw value were left as they are; '
-              f'{n_diff} of them DIFFER from the model value and need review, {len(held) - n_diff} already equal it: {HELD_CSV}')
+            w.writerow(['Tab', 'PitchID', 'Game Date', 'Pitcher', 'Pitch Type', 'Column', 'Raw', 'x on sheet (old)', 'x from model (new)'])
+            w.writerows(large)
+        print(f'LARGE CHANGES: {len(large)} cells move by more than {LARGE_CHANGE_IN} in. '
+              f'They are {"WRITTEN" if APPLY else "in the plan"} like every other cell; the list is for a look: {LARGE_CSV}')
     if not APPLY:
         print('\nDRY RUN: no sheet was written. Set APPLY=1 to write.')
         return
