@@ -5405,11 +5405,19 @@ def _scratch_stuff_scores(norm_by_pitcher, k_shrink=None, shift=None, cont_out=N
             cont_out[str(pid)] = cont
         return int(round(cont - _shift.get(pt, 0.0)))
 
-    # OOF fold-model discipline — the SAME model choice the pipeline's
-    # per-pitch grade dump uses (each pitcher scored by the fold that held him
-    # out; pitchers newer than the bundle default to fold 0). Without this the
-    # card would score with the full-data model and drift ~1 point from the
-    # sheet atoms, breaking the exact-match guarantee.
+    # Model rule (2026-11-29, per Wally): every grade is out of sample.
+    #   pitcher in a training fold (he has 2026 MLB training rows): the fold
+    #     model that held him out, at every level. It is the pipeline's rule
+    #     for his MLB rows, so those atoms match the sheet.
+    #   pitcher in NO fold: the full model. No model saw his 2026 results, and
+    #     it is the model CI grades ROC / AAA / NEW rows with, so a pure
+    #     minor-league pitcher matches the sheet (99.8% of pitches).
+    # CI still grades the minor-league rows of a fold pitcher with the full
+    # model, which saw his MLB results: on 485 Triple-A pitchers the gap to his
+    # own fold follows his MLB luck (r .40, SE .04; mean abs .56 points, 10
+    # over 3). Those sheet atoms differ from the card until CI takes this rule.
+    # CI grades the MLB rows of a pitcher newer than the bundle with fold 0;
+    # the card uses the full model for him (mean abs gap .53 at pitcher level).
     _folds = bundle.get('fold_pitchers') or []
     _fold_of = {pp: k for k, ps in enumerate(_folds) for pp in ps}
     # the anchor scales CI graded the Sheets column with (live, re-derived
@@ -5417,18 +5425,18 @@ def _scratch_stuff_scores(norm_by_pitcher, k_shrink=None, shift=None, cont_out=N
     # one point off the sheet (2026-09-23)
     _league, _na_league = _sv.live_scales(bundle)
     for pitcher, sub in df.groupby('pitcher'):
-        _fi = _fold_of.get(pitcher, 0)
+        _fi = _fold_of.get(pitcher)
         # after the fills, not the raw sheet column: a pitcher with a
         # prior-season slot is scored by the full model, as in CI
         has_arm = bool(sub['arm_angle'].notna().any())
         if has_arm:
             _fms = bundle.get('fold_models') or []
-            model = _fms[_fi] if _fi < len(_fms) else bundle['model']
+            model = _fms[_fi] if _fi is not None and _fi < len(_fms) else bundle['model']
             X = _sv.design(sub).reindex(columns=bundle['features'], fill_value=0)
             pt_scale = _league
         else:
             _fms = bundle.get('fold_models_na') or []
-            model = _fms[_fi] if _fi < len(_fms) else bundle['model_na']
+            model = _fms[_fi] if _fi is not None and _fi < len(_fms) else bundle['model_na']
             na_cols = model.get_booster().feature_names
             X = _sv.design(sub, bundle['noarm_feats']).reindex(columns=na_cols, fill_value=0)
             pt_scale = _na_league
