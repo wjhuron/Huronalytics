@@ -95,6 +95,7 @@ Rules for both loops:
 
 - Never report success on a red loop. Never loosen a gate or narrow a pool to get a number to pass.
 - If a check is wrong, say so and explain why before changing it.
+- Quote the evidence. A status claim (a game is missing, a run is green, a value matches the shipped one, a file is current) carries the output line, the log line or the `file:line` that shows it, read in this session. A claim with no line to quote is a guess: check it or label it.
 - Do not start long-running processes to "verify." Use the commands above.
 
 ## Numeric correctness
@@ -247,6 +248,15 @@ The workflow is manual dispatch only. There is no schedule. Every run is an inte
 | CI pipeline | `.github/workflows/update-leaderboard.yml` |
 
 The pre-commit hook bumps the `?v=` cache-bust stamp whenever `js/` or `css/` changes. Install it once with `git config core.hooksPath .githooks`. Without it, a JS edit will not reach browsers.
+
+## Compact instructions
+
+When this conversation is summarized, the summary keeps these exactly, never paraphrased or rounded:
+
+- Every constant with its value, its unit and the script or objective that decided it.
+- File paths, function and constant names, commit hashes, run ids, and the commands that were run.
+- What was measured against what was only read or reported, and every check that was NOT run.
+- Each open choice that waits for Wally, each call made without asking, and what is uncommitted or unpushed.
 
 ## Keeping this file current
 
