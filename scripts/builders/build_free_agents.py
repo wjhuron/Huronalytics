@@ -355,6 +355,12 @@ REMOVED = {
     642232: 'Ryan Yarbrough, per Wally 2026-11-29 (New Team on the offseason sheet)',
     641401: 'Connor Brogdon, per Wally 2026-11-29 (New Team on the offseason sheet)',
     665750: 'Leody Taveras, per Wally 2026-11-29 (New Team on the offseason sheet)',
+    628451: 'Andy Ibáñez, per Wally 2026-11-29 (New Team on the offseason sheet, read 2026-11-29)',
+    656775: 'Cedric Mullins, per Wally 2026-11-29 (New Team on the offseason sheet, read 2026-11-29)',
+    660853: 'Enyel De Los Santos, per Wally 2026-11-29 (New Team on the offseason sheet, read 2026-11-29)',
+    623474: 'Jimmy Herget, per Wally 2026-11-29 (New Team on the offseason sheet, read 2026-11-29)',
+    670042: 'Luke Raley, per Wally 2026-11-29 (New Team on the offseason sheet, read 2026-11-29)',
+    684007: 'Shota Imanaga, per Wally 2026-11-29 (New Team on the offseason sheet, read 2026-11-29)',
 }
 # Role stated by hand, per Wally 2026-11-28: these pitchers read SP on the Free Agents tab and take the starter hpWAR
 # (scripts/builders/build_hpwar.py reads `role` from the JSON), although under half of their 2026 games were starts. The

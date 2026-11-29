@@ -1080,14 +1080,6 @@
    "age": 36
   },
   {
-   "mlbId": 623474,
-   "name": "Herget, Jimmy",
-   "sources": [
-    "elected"
-   ],
-   "age": 33
-  },
-  {
    "mlbId": 624424,
    "name": "Conforto, Michael",
    "sources": [
@@ -1130,14 +1122,6 @@
    ],
    "fgStatus": "IS_FA",
    "age": 35
-  },
-  {
-   "mlbId": 628451,
-   "name": "Ibáñez, Andy",
-   "sources": [
-    "elected"
-   ],
-   "age": 34
   },
   {
    "mlbId": 628452,
@@ -1623,15 +1607,6 @@
    "age": 34
   },
   {
-   "mlbId": 656775,
-   "name": "Mullins, Cedric",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 32
-  },
-  {
    "mlbId": 656794,
    "name": "Newcomb, Sean",
    "sources": [
@@ -1749,15 +1724,6 @@
     "elected"
    ],
    "age": 29
-  },
-  {
-   "mlbId": 660853,
-   "name": "De Los Santos, Enyel",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 31
   },
   {
    "mlbId": 661527,
@@ -2425,14 +2391,6 @@
    "age": 32
   },
   {
-   "mlbId": 670042,
-   "name": "Raley, Luke",
-   "sources": [
-    "elected"
-   ],
-   "age": 32
-  },
-  {
    "mlbId": 670090,
    "name": "Mills, Wyatt",
    "sources": [
@@ -2939,15 +2897,6 @@
     "elected"
    ],
    "age": 30
-  },
-  {
-   "mlbId": 684007,
-   "name": "Imanaga, Shota",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 33
   },
   {
    "mlbId": 685005,
