@@ -773,22 +773,40 @@ class BaseballSavantFocusedDownloader:
             # guard makes the intended workflow enforced rather than
             # habitual.) Explicit --game-id mode is NOT filtered (live pulls
             # there are a feature).
+            #
+            # The gate is codedGameState == 'F', never abstractGameState: a
+            # postponed game is abstract 'Final' / coded 'D' on its ORIGINAL
+            # date and the makeup reuses the gamePk (the same rule as
+            # _game_is_completed in pipeline/fetch.py). A range spanning both
+            # dates listed the gamePk twice, and the append dedupes against
+            # the sheet only, not within the batch, so the game could land
+            # twice. A gamePk is also taken once however often it is listed.
             game_pks = []
             skipped = []
+            repeated = []
 
             if "dates" in data:
                 for date_data in data["dates"]:
                     if "games" in date_data:
                         for game in date_data["games"]:
-                            state = (game.get("status", {}) or {}).get("abstractGameState", "")
-                            if state == "Final":
-                                game_pks.append(game["gamePk"])
+                            status = game.get("status", {}) or {}
+                            state = status.get("abstractGameState", "")
+                            coded = status.get("codedGameState", "")
+                            if coded == "F":
+                                if game["gamePk"] in game_pks:
+                                    repeated.append(game["gamePk"])
+                                else:
+                                    game_pks.append(game["gamePk"])
                             else:
-                                skipped.append((game["gamePk"], state or "Unknown"))
+                                skipped.append((game["gamePk"],
+                                                f"{state or 'Unknown'}, coded {coded or '?'}"))
 
             print(f"Found {len(game_pks)} FINAL games for {team_abbrev} in the specified date range.")
+            if repeated:
+                print(f"  {len(repeated)} gamePk(s) listed more than once, taken once: {repeated}")
             if skipped:
-                print(f"  SKIPPED {len(skipped)} non-final game(s) — re-run after they finish:")
+                print(f"  SKIPPED {len(skipped)} game(s) not played to completion "
+                      f"(in progress, or postponed: coded D): re-run after they finish:")
                 for pk, st in skipped:
                     print(f"    gamePk {pk} ({st})")
             return game_pks
