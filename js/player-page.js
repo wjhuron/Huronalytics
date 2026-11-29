@@ -362,9 +362,27 @@ var PlayerPage = {
     // Embed split: player pages need the heavy chunk (pitch details,
     // swing locations). If the background prefetch hasn't landed yet
     // (only possible in the first seconds after load), queue the open.
+    //
+    // One queued open, the latest. Until 2026-11-29 every click before the
+    // data landed queued its own open, and all of them fired when it arrived,
+    // over whatever view the visitor had moved to. The queued open is now
+    // dropped when the hash changed since the click (a tab switch, a filter).
+    // A direct #player= link does not come through here: handleRoute in app.js
+    // waits on the data itself, so it can go home when the id is unknown.
     if (!DataStore.heavyReady) {
-      var _args = [mlbId, team];
-      DataStore.whenHeavy(function () { PlayerPage.open.apply(PlayerPage, _args); });
+      this._queuedOpen = { args: [mlbId, team], hash: window.location.hash };
+      document.body.style.cursor = 'progress';
+      if (!this._queueArmed) {
+        this._queueArmed = true;
+        var _self = this;
+        DataStore.whenHeavy(function () {
+          var q = _self._queuedOpen;
+          _self._queuedOpen = null;
+          _self._queueArmed = false;
+          document.body.style.cursor = '';
+          if (q && window.location.hash === q.hash) PlayerPage.open.apply(PlayerPage, q.args);
+        });
+      }
       return;
     }
     var pitcherData = this._findPitcherByMlbId(mlbId, team);
@@ -372,8 +390,11 @@ var PlayerPage = {
 
     if (!pitcherData && !hitterData) {
       console.warn('Player not found for mlbId:', mlbId);
-      return;
+      return false;
     }
+    // Two opens in quick succession each wait on their own shard. The later
+    // request wins, whichever shard arrives first.
+    var _seq = this._openSeq = (this._openSeq || 0) + 1;
 
     // Pitch details are sharded per pitcher, so pull this one's shard before
     // rendering — everything downstream reads window.PITCH_DETAILS
@@ -384,12 +405,14 @@ var PlayerPage = {
       if (!(window.PITCH_DETAILS || {})[key] && DataStore.hasPitchDetails(key)) {
         var self = this;
         DataStore.ensurePitchDetails(key).then(function () {
+          if (self._openSeq !== _seq) return;
           self._openResolved(pitcherData, null);
         });
-        return;
+        return true;
       }
     }
     this._openResolved(pitcherData, hitterData);
+    return true;
   },
 
   _openResolved: function (pitcherData, hitterData) {

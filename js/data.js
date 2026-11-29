@@ -148,6 +148,16 @@ const DataStore = {
   // via ensurePitchDetails; see the note above _shardPromises.
   heavyReady: false,
   _heavyCallbacks: [],
+  // Set when data_heavy fails. Nothing retries it, so the page then has no
+  // micro data for good, and whoever queued on whenHeavy() never runs. Those
+  // consumers register here to tell the visitor (scripts/audits/
+  // SITE_LOAD_STATES.md). Until 2026-11-29 the failure was a console line only.
+  heavyFailed: false,
+  _heavyFailCallbacks: [],
+  whenHeavyFails: function (cb) {
+    if (this.heavyFailed) { cb(); return; }
+    this._heavyFailCallbacks.push(cb);
+  },
 
   whenHeavy: function (cb) {
     if (this.heavyReady) { cb(); return; }
@@ -364,6 +374,9 @@ const DataStore = {
     }).catch(function (e) {
       // Filters/player pages stay in their degraded state; leaderboards work.
       console.error('Heavy data chunk failed to load:', e);
+      self.heavyFailed = true;
+      var fcbs = self._heavyFailCallbacks; self._heavyFailCallbacks = [];
+      fcbs.forEach(function (cb) { try { cb(); } catch (e2) { console.error(e2); } });
     });
   },
 

@@ -2,6 +2,14 @@
   let currentTab = 'pitcherStats';
   let currentSection = 'pitchers';  // 'home', 'pitchers', 'hitters'
   let viewMode = 'player'; // 'player' | 'team'
+  // A link asked for team view before the micro data existed. Team view needs
+  // that data, so the view starts as 'player' and switches when it arrives.
+  // Until 2026-11-29 the request was dropped and saveURLState removed view=team
+  // from the URL (scripts/audits/SITE_LOAD_STATES.md, L1).
+  let pendingTeamView = false;
+  // True once the micro data has either loaded or failed for good.
+  let microSettled = false;
+  const HEAVY_FAIL_TEXT = 'The full data did not load, so splits, date ranges, team view and player pages are unavailable. Reload the page to try again.';
   let selectedPitchTypes = []; // empty = all; or array of selected types
   let allData = []; // current filtered + sorted data (full, before pagination)
   let columnRangeFilters = {}; // { colKey: { min: number|null, max: number|null } }
@@ -123,6 +131,30 @@
     if (tmTab) tmTab.style.display = '';
   }
 
+  // One line above the table for the state of the background data: a filter
+  // that waits for it, or a load that failed. Built on demand, so index.html
+  // and the css need no change; pass a falsy value to hide it.
+  function setDataBanner(text) {
+    var el = document.getElementById('data-banner');
+    if (!text) { if (el) el.style.display = 'none'; return; }
+    if (!el) {
+      var tw = document.querySelector('.table-wrapper');
+      if (!tw || !tw.parentNode) return;
+      el = document.createElement('div');
+      el.id = 'data-banner';
+      el.className = 'no-results';
+      el.setAttribute('role', 'status');
+      tw.parentNode.insertBefore(el, tw);
+    }
+    el.textContent = text;
+    el.style.display = '';
+  }
+
+  function playerNotFound() {
+    history.replaceState(null, '', '#home');
+    showHome();
+  }
+
   // Called once the heavy chunk + Aggregator are ready: undo the degraded
   // no-micro state that setupFilters applied during the core-only window.
   function enableMicroFilters() {
@@ -152,7 +184,17 @@
     // enableMicroFilters() when it lands.
     DataStore.whenHeavy(function () {
       Aggregator.load(DataStore.active().microData).then(function () {
+        microSettled = true;
         enableMicroFilters();
+        if (pendingTeamView) {
+          // Only if the visitor is still on the link that asked for it.
+          var stillAsked = /[?&]view=team(&|$)/.test(window.location.hash);
+          pendingTeamView = false;
+          if (stillAsked && Aggregator.loaded && !FA_TABS[currentTab] && !PlayerPage.isOpen) {
+            viewMode = 'team';
+            applyViewModeUI();
+          }
+        }
         refresh();
         // Hand splits ride behind the background data (small; never on the
         // first-paint path), so vs Hand and the player-page platoon panels
@@ -160,7 +202,19 @@
         DataStore.loadHandSplits().catch(function (e) {
           console.error('Hand splits prefetch failed:', e);
         });
-      }).catch(function (e) { console.error('Aggregator init failed:', e); });
+      }).catch(function (e) { microSettled = true; console.error('Aggregator init failed:', e); });
+    });
+    DataStore.whenHeavyFails(function () {
+      microSettled = true;
+      pendingTeamView = false;
+      document.body.style.cursor = '';
+      setDataBanner(HEAVY_FAIL_TEXT);
+      // A direct player link can never open now. Show the pitcher board, which
+      // needs the core chunk only, under the banner.
+      if (window.location.hash.indexOf('#player=') === 0 && !PlayerPage.isOpen) {
+        history.replaceState(null, '', '#pitchers/stats');
+        handleRoute();
+      }
     });
     DataStore.load().then(function () {
       if (!DataStore.metadata) {
@@ -208,9 +262,19 @@
 
       handleRoute();
 
-
+      // A direct #player= link has nothing to paint until the heavy chunk is
+      // in: handleRoute returns without a leaderboard or the home page. Keep the
+      // overlay up for that wait instead of showing bare controls over an empty
+      // table (L4). Every other route paints from the core chunk at once.
       var overlay = document.getElementById('loading-overlay');
-      if (overlay) overlay.remove();
+      var waitsForPlayer = window.location.hash.indexOf('#player=') === 0 &&
+                           !DataStore.heavyReady && !DataStore.heavyFailed;
+      if (overlay && waitsForPlayer) {
+        DataStore.whenHeavy(function () { overlay.remove(); });
+        DataStore.whenHeavyFails(function () { overlay.remove(); });
+      } else if (overlay) {
+        overlay.remove();
+      }
     }).catch(function (err) {
       console.error('Failed to load data:', err);
       document.getElementById('no-results').textContent = 'Error loading data. Please refresh.';
@@ -228,7 +292,23 @@
       if (m && !PlayerPage.isOpen) {
         var preferTeam = m[2] || (teamSelect ? teamSelect.value : null);
         if (preferTeam === 'all') preferTeam = null;
-        PlayerPage.open(m[1], preferTeam);
+        var pid = m[1];
+        if (DataStore.heavyReady) {
+          if (PlayerPage.open(pid, preferTeam) === false) playerNotFound();
+        } else if (DataStore.heavyFailed) {
+          history.replaceState(null, '', '#pitchers/stats');
+          handleRoute();
+        } else {
+          // Wait here, not in PlayerPage's click queue, so an unknown id can
+          // go home and a visitor who left the link is not pulled back to it.
+          document.body.style.cursor = 'progress';
+          DataStore.whenHeavy(function () {
+            document.body.style.cursor = '';
+            if (PlayerPage.isOpen) return;
+            if (window.location.hash.replace(/^#/, '').indexOf('player=' + pid) !== 0) return;
+            if (PlayerPage.open(pid, preferTeam) === false) playerNotFound();
+          });
+        }
       }
       return;
     }
@@ -286,6 +366,7 @@
           }
         }
         viewMode = (qp.view === 'team' && Aggregator.loaded) ? 'team' : 'player';
+        pendingTeamView = (qp.view === 'team' && !Aggregator.loaded && !microSettled);
         if (qp.team) _setIfValid(teamSelect, qp.team);
         if (qp.throws) _setIfValid(throwsSelect, qp.throws);
         if (qp.vsHand) _setIfValid(vsHandSelect, qp.vsHand);
@@ -428,6 +509,7 @@
     const navSection = FA_TABS[tab] ? 'freeagents' : currentSection;
 
     if (!skipHash) {
+      pendingTeamView = false;      // the visitor chose a tab; the link's view no longer applies
       window.location.hash = TAB_ROUTE[tab];
     }
 
@@ -1140,6 +1222,17 @@
     if (currentSection === 'teammonths') return;
     const filters = getFilters();
     if (AAA_FA_TABS[currentTab]) { refreshAaaFreeAgents(filters); return; }
+    // A filter that needs the micro data, before that data exists (a deep link
+    // with vsHand or dates; the controls themselves are disabled until then).
+    // Until 2026-11-29 the table showed the SEASON rows under a control that
+    // read "L", with nothing to say so (L2). Say what is happening and render
+    // nothing; the heavy-ready callback in init() calls refresh() again.
+    const needsMicro = filters.vsHand !== 'all' || !!filters.dateStart || !!filters.dateEnd;
+    if (needsMicro && !Aggregator.loaded) {
+      setDataBanner((DataStore.heavyFailed || microSettled) ? HEAVY_FAIL_TEXT : 'Loading the full data for this filter\u2026');
+      return;
+    }
+    if (!DataStore.heavyFailed) setDataBanner(null);
     let dataTab = TAB_DATA[currentTab] || 'pitcher';
 
     const hasPitchTypeFilter = selectedPitchTypes.length > 0 && !(selectedPitchTypes.length === 1 && selectedPitchTypes[0] === 'All');
@@ -1994,9 +2087,13 @@
     // The background-data refresh() would otherwise overwrite the Team by
     // Month hash with the hidden leaderboard's route.
     if (currentSection === 'teammonths') return;
+    // Same for the home page: the heavy-ready refresh() ran this while home was
+    // showing and replaced an empty or #home hash with #pitchers/stats?sort=...,
+    // so a reload of the home page landed on the pitcher board (found 2026-11-29).
+    if (currentSection === 'home') return;
     const route = TAB_ROUTE[currentTab] || 'pitchers/stats';
     const parts = [];
-    if (viewMode === 'team') parts.push('view=team');
+    if (viewMode === 'team' || pendingTeamView) parts.push('view=team');
     if (teamSelect.value !== 'all') parts.push('team=' + teamSelect.value);
     if (throwsSelect.value !== 'all') parts.push('throws=' + throwsSelect.value);
     if (vsHandSelect.value !== 'all') parts.push('vsHand=' + vsHandSelect.value);
