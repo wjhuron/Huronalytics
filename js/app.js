@@ -1124,8 +1124,11 @@
       });
     }
     allData = data;
+    // The pinned row is the average of ALL of Triple-A (the builder computes it), not of the players listed.
+    const avgRow = (DataStore.aaaFreeAgents.averages || {})[pit ? 'pitchers' : 'hitters'];
     Leaderboard.render(data, columns, { teamFilter: filters.team, throws: filters.throws, role: filters.role,
-                                        viewMode: 'player', colorAll: true, noLeagueAvg: true });
+                                        viewMode: 'player', colorAll: true, avgRow: avgRow || null, avgLabel: 'AAA Avg',
+                                        noLeagueAvg: !avgRow });
     saveURLState();
   }
 

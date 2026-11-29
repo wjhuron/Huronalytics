@@ -2,7 +2,8 @@
 
 Who: every player in the three departure columns of the "2026/27 MLB Offseason" sheet (Elected MLB FA/Non-tendered,
 Elected MiLB FA, Released) with NO New Team next to him, who has 2026 Triple-A Statcast data. A player with MLB time is
-kept too: the MLB Free Agents tabs show his MLB numbers, these tabs his Triple-A numbers. `team` on a row is the MLB
+kept too: the MLB Free Agents tabs show his MLB numbers, these tabs his Triple-A numbers. The one group left out is the
+players who elected MLB free agency before 2026-11-20 (MLB_FA_KEEP_FROM). `team` on a row is the MLB
 organization he left (the sheet tab), so the site's Team filter works; `aaaClub` is the Triple-A club he played for last. No projection columns (the
 Triple-A bridge is weak, per Wally 2026-10-02).
 
@@ -49,6 +50,10 @@ QUANT_H = os.path.join(DATA, 'aaa_hitter_quantiles_rs.json')
 SEASON = B.BASE_SEASON
 DEP_COLS = {1: 'elected MLB FA', 3: 'elected MiLB FA', 5: 'released'}
 ENTRY = re.compile(r'^(?:(\d{1,2})/(\d{1,2}):\s*)?(\S+)\s+(.*?)(\*)?\s*(?:\(([^()]*)\))?\s*$')
+# A player who elected MLB free agency BEFORE this date is left off these tabs (per Wally 2026-11-29): that group is the
+# major-league free-agent class (the post-World Series elections), established big leaguers whose Triple-A time is a rehab
+# stint. The 11/20 non-tenders stay, and so does every minor-league free agent and every released player.
+MLB_FA_KEEP_FROM = f'{B.BASE_SEASON}-11-20'
 PITCHER_LABEL = re.compile(r'^(RH|LH)?(SP|RP|P)$')
 # Leaderboard key -> FanGraphs Triple-A column (the official line), as in build_aaa_hitter_quantiles.py.
 OFFICIAL = {'pa': 'PA', 'avg': 'AVG', 'obp': 'OBP', 'slg': 'SLG', 'ops': 'OPS', 'iso': 'ISO', 'babip': 'BABIP', 'wOBA': 'wOBA',
@@ -132,8 +137,11 @@ def main():
     deps, bad = unsigned_departures(read_sheet(sys.argv[1]))
     tx = B.transaction_ids(sorted({d['date'] for d in deps}))
     blocked = set(B.SIGNED) | set(B.RETIRED) | set(B.REMOVED)
-    by_id, no_id, n_blocked, n_hand = {}, [], 0, 0
+    by_id, no_id, n_blocked, n_hand, n_mlb_fa = {}, [], 0, 0, 0
     for d in deps:
+        if d['kind'] == 'elected MLB FA' and d['date'] < MLB_FA_KEEP_FROM:
+            n_mlb_fa += 1
+            continue
         ids = tx.get((d['date'], B.norm_name(d['name'])))
         if (d['tab'], d['raw']) in SHEET_IDS:
             mid = SHEET_IDS[(d['tab'], d['raw'])]
@@ -147,7 +155,8 @@ def main():
             n_blocked += 1
             continue
         by_id.setdefault(mid, d)
-    print(f'sheet: {len(deps)} unsigned departures, {len(by_id)} players with an id, {len(no_id)} with no id, '
+    print(f'sheet: {len(deps)} unsigned departures, {n_mlb_fa} left out (elected MLB free agency before {MLB_FA_KEEP_FROM}), '
+          f'{len(by_id)} players with an id, {len(no_id)} with no id, '
           f'{n_hand} of them by SHEET_IDS, {n_blocked} held out by SIGNED / RETIRED / REMOVED, {len(bad)} undated cells not read')
 
     with open(POOL_P) as f:
@@ -202,7 +211,7 @@ def main():
 
     def base(mid, d):
         b = births.get(mid)
-        return {'mlbId': mid, 'team': d['tab'], 'faAge': B.baseball_age(b, SEASON + 1) if b else None, 'sheetPos': d['pos'],
+        return {'mlbId': mid, 'team': d['tab'], 'faDate': d['date'], 'faAge': B.baseball_age(b, SEASON + 1) if b else None, 'sheetPos': d['pos'],
                 'sheetLevel': d['level'] or None, 'faStatus': d['kind']}
 
     pitchers, hitters = [], []
@@ -256,10 +265,40 @@ def main():
             hitters.append(row)
     floor_pctls(pitchers)
     floor_pctls(hitters)
+
+    # ---- the Triple-A average row of each tab: ALL of Triple-A, not the players listed
+    def wmean(rows, key, wkey):
+        v = [(r[key], r[wkey]) for r in rows if r.get(key) is not None and (r.get(wkey) or 0) > 0]
+        return sum(a * b for a, b in v) / sum(b for _, b in v) if v else None
+    allp = list(pool_p['pitchers'].values())
+    lg = pool_p['pitcherLeagueAverages']
+    # the pool's own league rates where it publishes one; a sample-weighted mean of the pitcher values elsewhere
+    avg_p = {'kPct': lg.get('kPct'), 'bbPct': lg.get('bbPct'), 'kbbPct': lg.get('kbbPct'), 'swStrPct': lg.get('swStrPct'),
+             'chasePct': lg.get('chasePct'), 'xwOBA': lg.get('xwOBA'), 'xwOBAcon': lg.get('xwOBAcon'), 'gbPct': lg.get('gbPct'),
+             'era': lg.get('era'), 'hdERA': lg.get('hdera'), 'fbVelo': lg.get('fbVelo'),
+             'hardHitPct': wmean(allp, 'hardHitPct', 'nBip'), 'barrelPctAgainst': wmean(allp, 'barrelPctAgainst', 'nBip'),
+             'stuffScore': wmean(allp, 'stuffScoreMLB', 'count'), 'locPlus': wmean(allp, 'locPlusMLB', 'count'),
+             'pitcherPlus': wmean(allp, 'pitcherPlus', 'tbf')}
+    fgl = [v['line'] for v in fg.values() if v.get('line') and v['line'].get('PA')]
+    tot = lambda k: sum(float(l.get(k) or 0) for l in fgl)
+    tb = tot('1B') + 2 * tot('2B') + 3 * tot('3B') + 4 * tot('HR')
+    allh = [dict(v, _pa=pa_of[m]) for m, v in pool_h.items() if m in pa_of]
+    avg_h = {'avg': tot('H') / tot('AB'), 'obp': (tot('H') + tot('BB') + tot('HBP')) / (tot('AB') + tot('BB') + tot('HBP') + tot('SF')),
+             'slg': tb / tot('AB'), 'bbPct': tot('BB') / tot('PA'), 'kPct': tot('SO') / tot('PA'),
+             'wOBA': sum(l['wOBA'] * l['PA'] for l in fgl if l.get('wOBA') is not None) / sum(l['PA'] for l in fgl if l.get('wOBA') is not None),
+             'wRCplus': sum(l['wRC+'] * l['PA'] for l in fgl if l.get('wRC+') is not None) / sum(l['PA'] for l in fgl if l.get('wRC+') is not None),
+             'xWRCplus': 100.0, 'xwOBA': xw_lg, 'xSLG': wmean(allh, 'xSLG', '_pa'), 'ev95': wmean(allh, 'ev95', 'nBip'),
+             'hardHitPct': wmean(allh, 'hardHitPct', 'nBip'), 'barrelPct': wmean(allh, 'barrelPct', 'nBip'),
+             'chasePct': wmean(allh, 'chasePct', 'count'), 'whiffPct': wmean(allh, 'whiffPct', 'nSwings'),
+             'izContactPct': wmean(allh, 'izContactPct', 'nSwings'), 'bbPlus': wmean(allh, 'bbPlus', 'nBip'),
+             'sdPlus': wmean(allh, 'sdPlus', 'count'), 'ctPlus': wmean(allh, 'ctPlus', 'nSwings'),
+             'processPlus': wmean(allh, 'processPlus', '_pa'), 'batSpeed': wmean(allh, 'batSpeed', 'nCompSwings')}
+    print('Triple-A averages, pitchers: ' + ', '.join(f'{k} {v:.3f}' for k, v in avg_p.items() if v is not None))
+    print('Triple-A averages, hitters:  ' + ', '.join(f'{k} {v:.3f}' for k, v in avg_h.items() if v is not None))
     if len(pitchers) < 50 or len(hitters) < 50:
         sys.exit(f'Only {len(pitchers)} pitchers and {len(hitters)} hitters matched; the sheet or the pools are short. Nothing written.')
     out = {'generatedAt': date.today().isoformat(), 'season': SEASON, 'ageSeason': SEASON + 1,
-           'poolBuilt': pool_p['meta']['built'], 'pitchers': sorted(pitchers, key=lambda r: r['mlbId']),
+           'poolBuilt': pool_p['meta']['built'], 'averages': {'pitchers': avg_p, 'hitters': avg_h}, 'pitchers': sorted(pitchers, key=lambda r: r['mlbId']),
            'hitters': sorted(hitters, key=lambda r: r['mlbId'])}
     with open(OUT + '.tmp', 'w') as f:
         json.dump(out, f, separators=(',', ':'), ensure_ascii=False)

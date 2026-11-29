@@ -845,9 +845,11 @@ const Leaderboard = {
 
       // League Average: computed from all-teams data (ignores team filter)
       const leagueAvgData = opts.leagueData || data;
-      const leagueAvgRow = this.computeLeagueAvgRow(leagueAvgData, visCols, opts);
-      leagueAvgRow.pitcher = 'League Avg';
-      leagueAvgRow.hitter = 'League Avg';
+      // opts.avgRow: a finished average row from the caller (the AAA Free Agents tabs pass the Triple-A averages of
+      // data/aaa_free_agents.json), shown as is under opts.avgLabel.
+      const leagueAvgRow = opts.avgRow ? Object.assign({}, opts.avgRow) : this.computeLeagueAvgRow(leagueAvgData, visCols, opts);
+      leagueAvgRow.pitcher = opts.avgLabel || 'League Avg';
+      leagueAvgRow.hitter = opts.avgLabel || 'League Avg';
       if (opts.viewMode === 'team') leagueAvgRow.team = 'League Avg';
       const leagueTr = this._createRow(leagueAvgRow, visCols, -1, true);
       leagueTr.classList.add('league-avg-row');
