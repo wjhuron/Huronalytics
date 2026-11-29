@@ -361,6 +361,7 @@ REMOVED = {
     623474: 'Jimmy Herget, per Wally 2026-11-29 (New Team on the offseason sheet, read 2026-11-29)',
     670042: 'Luke Raley, per Wally 2026-11-29 (New Team on the offseason sheet, read 2026-11-29)',
     684007: 'Shota Imanaga, per Wally 2026-11-29 (New Team on the offseason sheet, read 2026-11-29)',
+    666619: 'Gregory Santos, per Wally 2026-11-29 (DET MiLB Signings on the offseason sheet, no departure row; per Wally 2026-11-29)',
 }
 # Role stated by hand, per Wally 2026-11-28: these pitchers read SP on the Free Agents tab and take the starter hpWAR
 # (scripts/builders/build_hpwar.py reads `role` from the JSON), although under half of their 2026 games were starts. The
