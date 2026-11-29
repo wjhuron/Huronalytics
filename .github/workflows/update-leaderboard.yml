@@ -192,17 +192,32 @@ jobs:
               # to run ("You have unstaged changes") and the retry dies
               if ! git pull --rebase --autostash origin main; then
                 # Expected collision: bump_asset_version rewrites every ?v=
-                # stamp in index.html both locally and in CI, so a mid-run
-                # push always conflicts there. Resolve by taking main's copy
-                # (keeps any human edits) and re-stamping it fresh.
+                # stamp in index.html, trade.html and catch.html in CI, and a
+                # local js/css commit stamps index.html AND catch.html (the
+                # pre-commit hook), so a mid-run push conflicts in up to three
+                # pages. Until 2026-11-29 only index.html was resolved: any
+                # js/css push left catch.html unmerged, rebase --continue
+                # failed, and the run's whole output was dropped (the v14
+                # retrain, 2026-08-23). Resolve every conflicted stamped page
+                # by taking main's copy (keeps any human edits) and
+                # re-stamping it; one stamp for all of them. Any other
+                # unmerged path is not expected and still aborts.
+                stamp=$(date +%Y%m%d%H%M%S)
                 restamped=false
-                if git status --porcelain | grep -q "^UU index.html$"; then
-                  git checkout --ours -- index.html
-                  sed -E -i "s/\?v=[A-Za-z0-9_-]+/?v=$(date +%Y%m%d%H%M%S)/g" index.html
-                  git add -- index.html
-                  restamped=true
-                fi
-                if [ "$restamped" = true ] && git -c core.editor=true rebase --continue; then
+                other=false
+                for f in $(git diff --name-only --diff-filter=U); do
+                  case "$f" in
+                    index.html|trade.html|catch.html)
+                      git checkout --ours -- "$f"
+                      sed -E -i "s/\?v=[A-Za-z0-9_-]+/?v=${stamp}/g" "$f"
+                      git add -- "$f"
+                      restamped=true
+                      echo "Re-stamped $f against main." ;;
+                    *)
+                      other=true ;;
+                  esac
+                done
+                if [ "$restamped" = true ] && [ "$other" = false ] && git -c core.editor=true rebase --continue; then
                   echo "Resolved ?v= stamp conflict against main and continued."
                 else
                   echo "Unresolvable rebase conflict — aborting:"
