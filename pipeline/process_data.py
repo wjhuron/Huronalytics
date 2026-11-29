@@ -5929,15 +5929,26 @@ def main():
     if new_tab_pitches:
         # The tab re-lists each player's MLB pitches (Bird has 548 rows that
         # are already in the NYY tab). Those are graded under their real team
-        # tab, so drop them here: one PitchID must not be graded twice on two
-        # different level baselines.
-        _rs_ids = {p.get('PitchID') for p in rs_pitches if p.get('PitchID')}
+        # tab, so drop them here.
+        # A row that is also on the ROC or AAA tab (a game against Rochester)
+        # STAYS since 2026-11-29 (per Wally): the NEW tab carries hand-made
+        # pitch types, and its own grade column is graded from its own rows.
+        # Until then those rows were dropped, so more than half of a Rochester
+        # pitcher's NEW rows had no grade (Nicolas 562 of 1,025). Nothing here
+        # reaches a leaderboard: scoring-only rows are keyed to the NEW source,
+        # and train_stuff keeps these out of its minor-league pitch list.
+        _mlb_ids = {p.get('PitchID') for p in rs_pitches
+                    if p.get('PitchID') and p.get('_source') == 'MLB'}
+        _minor_ids = {p.get('PitchID') for p in rs_pitches
+                      if p.get('PitchID') and p.get('_source') != 'MLB'}
         _before = len(new_tab_pitches)
         new_tab_pitches = [p for p in new_tab_pitches
-                           if p.get('PitchID') and p['PitchID'] not in _rs_ids]
+                           if p.get('PitchID') and p['PitchID'] not in _mlb_ids]
+        _n_shared = sum(p['PitchID'] in _minor_ids for p in new_tab_pitches)
         print(f"  {len(new_tab_pitches)} scoring-only pitches "
               f"({_before - len(new_tab_pitches)} dropped as duplicates of "
-              f"rows already read from a team/ROC/AAA tab)")
+              f"rows already read from a team tab; {_n_shared} kept that are "
+              f"also on the ROC / AAA tabs)")
 
     new_tab_pitches += _aaa_post
 

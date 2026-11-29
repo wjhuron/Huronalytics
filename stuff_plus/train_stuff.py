@@ -1054,10 +1054,22 @@ def main():
     # per-pitch grade in the dump, which the Sheets write-back then puts in
     # the NEW tab's Stuff+ column.
     _so_path = os.path.join(os.path.dirname(PKL), 'scoring_only_rs_cache.pkl')
+    NEW_TAB = 'NEW'            # pipeline.fetch.NEW_TAB_NAME
+    new_dup = []
     if os.path.exists(_so_path):
         with open(_so_path, 'rb') as _f:
             _so = pickle.load(_f)
         _so = [p for p in _so if (p.get('Pitcher'), p.get('PTeam')) not in _ep]
+        # A NEW-tab row whose pitch is also on the ROC or AAA tab (a game
+        # against Rochester; process_data keeps these since 2026-11-29). It is
+        # graded for the NEW tab's own column, in the NEW frame below, and it
+        # stays OUT of roc_pitches: that list feeds the arm-angle fallback,
+        # xRVOE, the ERA step and the splits, and one pitch must count once.
+        _roc_ids = {p.get('PitchID') for p in roc_pitches}
+        new_dup = [p for p in _so if p.get('_sheet_tab') == NEW_TAB
+                   and p.get('PitchID') in _roc_ids]
+        _dup_ids = {id(p) for p in new_dup}
+        _so = [p for p in _so if id(p) not in _dup_ids]
         roc_pitches += _so
         print(f'  + {len(_so)} scoring-only pitches from {_so_path}')
     # MiLB RunExp currency correction (2026-07-28). Statcast's delta_run_exp
@@ -1361,7 +1373,20 @@ def main():
     # ROC/AAA feature frame, built here so the retrain path below can score
     # its units for support alongside MLB (target_xrv is None at ROC — we
     # only score; the Stuff+ scoring itself happens further down).
-    roc_df = fill_arm_prior(build_df(roc_pitches), arm_prior)
+    # Two frames (2026-11-29, per Wally). build_df reads a pitcher's own rows
+    # for his fastball reference and his fills, and the NEW tab carries
+    # hand-made pitch types where the ROC / AAA tabs carry the feed's. A
+    # pitcher on both was graded on the mix: 415 NEW pitches of 7 pitchers were
+    # off the card, which grades his NEW rows alone. So the NEW tab's rows are
+    # one frame (with the Rochester-game rows the ROC / AAA tabs also hold) and
+    # the ROC / AAA rows, postseason included, are the other.
+    _f_roc = [p for p in roc_pitches if p.get('_sheet_tab') != NEW_TAB]
+    _f_new = [p for p in roc_pitches if p.get('_sheet_tab') == NEW_TAB] + new_dup
+    _frames = [f for f in (_f_roc, _f_new) if f]
+    roc_df = (pd.concat([fill_arm_prior(build_df(f), arm_prior) for f in _frames], ignore_index=True)
+              if _frames else fill_arm_prior(build_df([]), arm_prior))
+    print(f'  minor-league frames: {len(_f_roc)} ROC / AAA tab pitches, '
+          f'{len(_f_new)} NEW tab pitches ({len(new_dup)} also on the ROC / AAA tabs)')
 
     # low-model-support flag per unit (see compute_support docstring)
     if B is not None:
