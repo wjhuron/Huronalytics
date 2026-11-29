@@ -40,6 +40,7 @@ import numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, ROOT)
 from pipeline.compute import HITTER_INVERT_PCTL, floor_pctls, rank_in_quantiles  # noqa: E402
+from pipeline.pitcherplus import score_row  # noqa: E402
 from pipeline.utils import PCTL_BF_PER_GAME_MLB  # noqa: E402
 from scripts.builders import build_free_agents as B  # noqa: E402
 
@@ -60,9 +61,10 @@ MLB_FA_KEEP_FROM = f'{B.BASE_SEASON}-11-20'
 # row key -> pool key. The pool holds them on the MLB scale; the value shown is pool value / the PA-weighted Triple-A mean
 # x 100. BB+ reads the prior-free value, because Triple-A bat speed covers 3.7% of swings.
 H_GRADES = {'bbPlus': 'bbPlusNoBat', 'ctPlus': 'ctPlus', 'sdPlus': 'sdPlus', 'processPlus': 'processPlus'}
-# Re-tagged Stuff+ (2026-11-29, per Wally). The MiLB2026 NEW tab holds pitchers whose pitch types he re-tagged by hand, and CI
-# writes a per-pitch Stuff+ there on those tags (MLB scale). For a pitcher on these tabs who is also in NEW, Stuff+ is the mean
-# of his NEW-tab per-pitch grades over the same Triple-A regular-season games, not the pool's value on the feed's tags.
+# Re-tagged Stuff+, Loc+ and Pitcher+ (2026-11-29, per Wally). The MiLB2026 NEW tab holds pitchers whose pitch types he re-tagged by hand, and CI
+# writes a per-pitch Stuff+ there on those tags (MLB scale). For a pitcher on these tabs who is also in NEW, Stuff+ and Loc+ are the means
+# of his NEW-tab per-pitch grades over the same Triple-A regular-season games, not the pool's values on the feed's tags, and
+# Pitcher+ is scored again on those grades (shifted to the Triple-A scale, on the pool's baseline).
 # CI does not grade a NEW row that is also on the ROC or AAA tab (a game against Rochester); such a pitch takes the ROC / AAA
 # tab's grade when the two tabs carry the SAME pitch type, and is left out when they differ (its grade is on the other tag).
 # `--retag` reads the three tabs and rewrites the cache; a plain run applies the cache as it stands.
@@ -126,12 +128,18 @@ def unsigned_departures(sheet):
 
 
 def retag_stuff(new_rows, rocaaa_rows):
-    """{mlbId: {'stuff', 'n', 'graded', 'filled', 'tagDiff', 'name'}} from the NEW tab's per-pitch Stuff+ (see RETAG_CACHE).
-    A pitcher is identified through the game: (gamePk, name) in the corpus player table, never by name alone."""
+    """Per NEW-tab pitcher, the re-tagged grades over his Triple-A regular-season pitches (see RETAG_CACHE):
+    'stuff' / 'loc' the mean of the per-pitch grades on the MLB scale, 'stuffAAA' / 'locAAA' the same pitches on the
+    Triple-A scale (each grade less the pool's shift for its pitch type or location group, rounded, as the pool builder and
+    the AAA card do), which is what Pitcher+ reads. A pitcher is identified through the game: (gamePk, name) in the corpus
+    player table, never by name alone."""
     import csv
     import gzip
     import pandas as pd
-    blank = lambda p: str(p.get('Stuff+') or '').strip() in ('', 'None')
+    from pipeline.locplus import group_of_code
+    with open(POOL_P) as f:
+        shift = json.load(f)['shift']
+    blank = lambda p, k: str(p.get(k) or '').strip() in ('', 'None')
     man = pd.read_csv(os.path.join(DATA, '_milb2026', 'manifest.csv'), usecols=['game_pk', 'level', 'gameType'])
     aaa_reg = set(man[(man.level == 'AAA') & (man.gameType == 'R')].game_pk.astype(str))
     ids = {}
@@ -147,19 +155,30 @@ def retag_stuff(new_rows, rocaaa_rows):
         m = ids.get((pk, p['Pitcher']))
         if not m or len(m) != 1:
             continue
-        e = out.setdefault(next(iter(m)), {'sum': 0.0, 'n': 0, 'graded': 0, 'filled': 0, 'tagDiff': 0, 'name': p['Pitcher']})
+        e = out.setdefault(next(iter(m)), {'s': [], 'sA': [], 'l': [], 'lA': [], 'n': 0, 'filled': 0, 'tagDiff': 0, 'name': p['Pitcher']})
         e['n'] += 1
-        if not blank(p):
-            e['sum'] += float(p['Stuff+']); e['graded'] += 1
-            continue
-        o = other.get(p['PitchID'])
-        if o is not None and not blank(o):
-            if o.get('Pitch Type') == p.get('Pitch Type'):
-                e['sum'] += float(o['Stuff+']); e['graded'] += 1; e['filled'] += 1
-            else:
-                e['tagDiff'] += 1
-    return {mid: {'stuff': e['sum'] / e['graded'], 'n': e['n'], 'graded': e['graded'], 'filled': e['filled'],
-                  'tagDiff': e['tagDiff'], 'name': e['name']} for mid, e in out.items() if e['graded']}
+        pt = p.get('Pitch Type')
+        src = p
+        if blank(p, 'Stuff+'):
+            o = other.get(p['PitchID'])
+            if o is None or blank(o, 'Stuff+'):
+                continue
+            if o.get('Pitch Type') != pt:
+                e['tagDiff'] += 1          # its grade is on the other tab's pitch type
+                continue
+            src = o
+            e['filled'] += 1
+        g = float(src['Stuff+'])
+        e['s'].append(g); e['sA'].append(int(round(g - shift['stuff'].get(pt, 0.0))))
+        if not blank(src, 'Loc+'):
+            lc = float(src['Loc+'])
+            grp = group_of_code(pt)
+            e['l'].append(lc); e['lA'].append(int(round(lc - shift['loc'].get(str(grp), 0.0))))
+    mean = lambda v: sum(v) / len(v) if v else None
+    return {mid: {'stuff': mean(e['s']), 'stuffAAA': mean(e['sA']), 'loc': round(mean(e['l']), 1) if e['l'] else None,
+                  'locAAA': round(mean(e['lA']), 1) if e['lA'] else None, 'n': e['n'], 'graded': len(e['s']),
+                  'gradedLoc': len(e['l']), 'filled': e['filled'], 'tagDiff': e['tagDiff'], 'name': e['name']}
+            for mid, e in out.items() if e['s']}
 
 
 def refresh_retag_cache():
@@ -288,6 +307,14 @@ def main():
     else:
         print(f're-tagged Stuff+: NO cache at {os.path.relpath(RETAG_CACHE, ROOT)}; every Stuff+ is the pool value. Build it with --retag.')
     n_retag = 0
+    # Pitcher+ replication: the pool's own inputs through score_row must give the pool's stored Pitcher+ before a re-tagged
+    # input is trusted.
+    pp_base = {k: tuple(v) for k, v in pool_p['pitcherPlusBase'].items()}
+    gaps = [abs(score_row(dict(r, team=r['club']), pp_base) - r['pitcherPlus']) for r in pool_p['pitchers'].values() if r.get('pitcherPlus') is not None]
+    if not gaps or max(gaps) > 0.05:
+        sys.exit(f'Pitcher+ does not replicate from the pool (max gap {max(gaps) if gaps else None}); nothing written. '
+                 'Rebuild the pool: .venv/bin/python scripts/research/cards/aaa_pitcher_pool.py')
+    print(f'Pitcher+ replication: {len(gaps)} pool pitchers, max gap {max(gaps):.3f}')
     print(f'Triple-A pitcher ruler: {len(qual)} of {len(pool_p["pitchers"])} pitchers clear {PCTL_BF_PER_GAME_MLB} BF per team game; '
           f'low is good for {sorted(k for k, v in inv_p.items() if v)}; no shipped rank, so no colour: {sorted(k for k, v in inv_p.items() if v is None)}')
 
@@ -314,6 +341,13 @@ def main():
             rt = retag.get(str(mid))
             if rt:
                 row.update(stuffScorePool=row['stuffScore'], stuffScore=rt['stuff'], stuffSource='NEW tab', stuffPitches=rt['graded'])
+                if rt.get('loc') is not None:
+                    row.update(locPlusPool=row['locPlus'], locPlus=rt['loc'])
+                # Pitcher+ on the pool's Triple-A baseline, with the re-tagged grades on the Triple-A scale in place of the pool's
+                if rt.get('stuffAAA') is not None and s.get('xRv100') is not None:
+                    pp = score_row(dict(s, team=s['club'], stuffScore=rt['stuffAAA'],
+                                        locPlus=rt['locAAA'] if rt.get('locAAA') is not None else s.get('locPlus')), pp_base)
+                    row.update(pitcherPlusPool=row['pitcherPlus'], pitcherPlus=pp)
                 n_retag += 1
             for k in P_KEYS + list(MLB_RULED):
                 v = row.get(k)

@@ -365,6 +365,8 @@ const COLUMNS = {
       delete c.sectionStart;
       // Stuff+ here: MLB scale; on the hand re-tagged pitch types for a pitcher who is in the NEW tab (build_aaa_free_agents.py).
       if (c.key === 'stuffScore') c.desc = 'Stuff+ of his Triple-A pitches on the MLB scale (100 is the MLB average), ranked against the MLB pool. For a pitcher in the NEW tab of the MiLB2026 workbook, it is the mean of the per-pitch grades on the re-tagged pitch types; for every other pitcher it is on the pitch types of the feed.';
+      if (c.key === 'locPlus') c.desc = 'Loc+ of his Triple-A pitches on the MLB scale (100 is the MLB average), ranked against the MLB pool. For a pitcher in the NEW tab of the MiLB2026 workbook, it is the mean of the per-pitch grades on the re-tagged pitch types.';
+      if (c.key === 'pitcherPlus') c.desc = 'Pitcher+ on the Triple-A scale: 100 is the Triple-A average, ranked inside Triple-A. For a pitcher in the NEW tab of the MiLB2026 workbook, its Stuff+ and Loc+ inputs are the re-tagged grades.';
       return c;
     }));
   COLUMNS.faAAAHitters = COLUMNS.hitterStats.filter(function (c) { return HINFO[c.key] && c.key !== 'stands'; })
