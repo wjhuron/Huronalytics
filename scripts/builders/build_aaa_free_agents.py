@@ -26,7 +26,8 @@ The pools and CI: the corpus is local and gitignored, so this file is built here
 aaa_hitter_quantiles_rs.json. The site fetches it directly; no pipeline run is needed.
 
     .venv/bin/python scripts/builders/build_aaa_free_agents.py /path/to/2026-27-MLB-Offseason.xlsx [--retag]
-    --retag reads the MiLB2026 NEW, ROC and AAA tabs again (about 4 minutes) and refreshes the re-tagged Stuff+ cache.
+    --retag reads the MiLB2026 NEW tab again and refreshes the re-tagged grade cache. The ROC and AAA tab grades come from a
+    local file; --retag-rocaaa reads those two tabs again too.
     (the sheet as File > Download > Microsoft Excel, or the {tab: rows} JSON the sync tools use)
 """
 import json
@@ -67,8 +68,14 @@ H_GRADES = {'bbPlus': 'bbPlusNoBat', 'ctPlus': 'ctPlus', 'sdPlus': 'sdPlus', 'pr
 # Pitcher+ is scored again on those grades (shifted to the Triple-A scale, on the pool's baseline).
 # CI does not grade a NEW row that is also on the ROC or AAA tab (a game against Rochester); such a pitch takes the ROC / AAA
 # tab's grade when the two tabs carry the SAME pitch type, and is left out when they differ (its grade is on the other tag).
-# `--retag` reads the three tabs and rewrites the cache; a plain run applies the cache as it stands.
+# `--retag` reads the NEW tab and rewrites the cache; a plain run applies the cache as it stands.
+# No pitch counts twice: the mean runs over NEW rows only, one per PitchID (a repeated PitchID stops the run), and a ROC / AAA
+# row only lends its grade to the NEW row of the same PitchID. A pitcher with more NEW pitches than the pool holds stops the run.
 RETAG_CACHE = os.path.join(DATA, '_milb2026', 'new_tab_stuff.json')
+# The ROC / AAA tab grades by PitchID ({PitchID: [pitch type, Stuff+, Loc+]}), read once and kept: those tabs do not change
+# (per Wally 2026-11-29), so --retag reads the NEW tab only. --retag-rocaaa reads them again; that is owed after a Stuff+ or
+# Loc+ change that rewrites the grade columns (a retrain, a design change).
+ROCAAA_GRADES = os.path.join(DATA, '_milb2026', 'rocaaa_tab_grades.json')
 PITCHER_LABEL = re.compile(r'^(RH|LH)?(SP|RP|P)$')
 # Leaderboard key -> FanGraphs Triple-A column (the official line), as in build_aaa_hitter_quantiles.py.
 OFFICIAL = {'pa': 'PA', 'avg': 'AVG', 'obp': 'OBP', 'slg': 'SLG', 'ops': 'OPS', 'iso': 'ISO', 'babip': 'BABIP', 'wOBA': 'wOBA',
@@ -146,9 +153,14 @@ def retag_stuff(new_rows, rocaaa_rows):
     with gzip.open(os.path.join(DATA, '_milb2026', 'players.csv.gz'), 'rt') as fh:
         for r in csv.DictReader(fh):
             ids.setdefault((r['game_pk'], r['name']), set()).add(r['mlbId'])
-    other = {p['PitchID']: p for p in rocaaa_rows}
+    other = rocaaa_rows if isinstance(rocaaa_rows, dict) else {p['PitchID']: p for p in rocaaa_rows}
+    seen = set()
     out = {}
     for p in new_rows:
+        if p['PitchID'] in seen:
+            sys.exit(f"The NEW tab lists PitchID {p['PitchID']} more than once ({p['Pitcher']}); a pitch would count twice. "
+                     'Nothing written. Remove the repeated rows from the tab.')
+        seen.add(p['PitchID'])
         pk = p['PitchID'].split('_')[0]
         if pk not in aaa_reg:
             continue
@@ -181,18 +193,43 @@ def retag_stuff(new_rows, rocaaa_rows):
             for mid, e in out.items() if e['s']}
 
 
-def refresh_retag_cache():
-    from pipeline.fetch import DIVISION_WORKBOOK_IDS, NEW_TAB_WORKBOOK, _gspread_client, read_pitches_from_sheet, read_scratch_tab_pitches
-    gc = _gspread_client()
-    new_rows = read_scratch_tab_pitches('NEW', gc)
-    rocaaa = read_pitches_from_sheet(gc, DIVISION_WORKBOOK_IDS[NEW_TAB_WORKBOOK], only_tabs={'ROC', 'AAA'})
-    got = retag_stuff(new_rows, rocaaa)
+def rocaaa_grades(refresh=False):
+    """{PitchID: {'Pitch Type', 'Stuff+', 'Loc+'}} of the ROC and AAA tabs, from ROCAAA_GRADES; read from the sheet when asked."""
+    if refresh:
+        from pipeline.fetch import DIVISION_WORKBOOK_IDS, NEW_TAB_WORKBOOK, _gspread_client, read_pitches_from_sheet
+        rows = read_pitches_from_sheet(_gspread_client(), DIVISION_WORKBOOK_IDS[NEW_TAB_WORKBOOK], only_tabs={'ROC', 'AAA'})
+        got = {p['PitchID']: [p.get('Pitch Type'), p.get('Stuff+'), p.get('Loc+')] for p in rows}
+        if len(got) < 10000:
+            sys.exit(f'Only {len(got)} ROC / AAA rows came back; {os.path.relpath(ROCAAA_GRADES, ROOT)} is NOT rewritten.')
+        with open(ROCAAA_GRADES + '.tmp', 'w') as f:
+            json.dump(got, f)
+        os.replace(ROCAAA_GRADES + '.tmp', ROCAAA_GRADES)
+        print(f'ROC / AAA tabs read: {len(got)} pitches -> {os.path.relpath(ROCAAA_GRADES, ROOT)}')
+    if not os.path.exists(ROCAAA_GRADES):
+        sys.exit(f'{os.path.relpath(ROCAAA_GRADES, ROOT)} is missing. Build it once: add --retag-rocaaa to this command.')
+    with open(ROCAAA_GRADES) as f:
+        return {k: {'Pitch Type': v[0], 'Stuff+': v[1], 'Loc+': v[2]} for k, v in json.load(f).items()}
+
+
+def refresh_retag_cache(read_rocaaa=False):
+    """Read the NEW tab (and the ROC / AAA tabs only when asked) and rewrite the re-tagged grade cache."""
+    from pipeline.fetch import read_scratch_tab_pitches
+    other = rocaaa_grades(refresh=read_rocaaa)
+    new_rows = read_scratch_tab_pitches('NEW')
+    got = retag_stuff(new_rows, other)
     if len(got) < 20:
         sys.exit(f'Only {len(got)} NEW-tab pitchers came back with a Stuff+; the cache is NOT rewritten. Check the NEW tab.')
+    with open(POOL_P) as f:
+        pool = json.load(f)['pitchers']
+    over = [(v['name'], v['n'], pool[m]['count']) for m, v in got.items() if m in pool and v['n'] > pool[m]['count']]
+    if over:
+        sys.exit(f'These pitchers have MORE Triple-A pitches in the NEW tab than the season holds (name, NEW, season): {over}. '
+                 'A pitch is listed twice or under the wrong game. The cache is NOT rewritten.')
     with open(RETAG_CACHE + '.tmp', 'w') as f:
         json.dump({'read': date.today().isoformat(), 'pitchers': got}, f, ensure_ascii=False)
     os.replace(RETAG_CACHE + '.tmp', RETAG_CACHE)
-    print(f'NEW tab read: {len(new_rows)} rows, {len(got)} pitchers with Triple-A regular-season grades -> {os.path.relpath(RETAG_CACHE, ROOT)}')
+    print(f'NEW tab read: {len(new_rows)} rows, {len(got)} pitchers with Triple-A regular-season grades, '
+          f'{sum(v["filled"] for v in got.values())} pitches graded from the ROC / AAA tabs -> {os.path.relpath(RETAG_CACHE, ROOT)}')
 
 
 def mlb_ruler(rows, key):
@@ -212,11 +249,11 @@ def low_is_good(rows, key):
 
 
 def main():
-    args = [a for a in sys.argv[1:] if a != '--retag']
+    args = [a for a in sys.argv[1:] if a not in ('--retag', '--retag-rocaaa')]
     if len(args) != 1:
         sys.exit(__doc__)
-    if '--retag' in sys.argv:
-        refresh_retag_cache()
+    if '--retag' in sys.argv or '--retag-rocaaa' in sys.argv:
+        refresh_retag_cache(read_rocaaa='--retag-rocaaa' in sys.argv)
     for p, fix in ((POOL_P, 'scripts/research/cards/aaa_pitcher_pool.py'), (POOL_H, 'scripts/research/cards/aaa_relative_grades.py')):
         if not os.path.exists(p):
             sys.exit(f'{p} is missing; nothing written. Rebuild it (alone on this machine): .venv/bin/python {fix}')
@@ -303,7 +340,7 @@ def main():
         with open(RETAG_CACHE) as f:
             _rt = json.load(f)
         retag = _rt['pitchers']
-        print(f"re-tagged Stuff+: cache of {len(retag)} NEW-tab pitchers, read {_rt['read']} (refresh with --retag)")
+        print(f"re-tagged Stuff+: cache of {len(retag)} NEW-tab pitchers, read {_rt['read']} (refresh with --retag, which reads the NEW tab only)")
     else:
         print(f're-tagged Stuff+: NO cache at {os.path.relpath(RETAG_CACHE, ROOT)}; every Stuff+ is the pool value. Build it with --retag.')
     n_retag = 0
