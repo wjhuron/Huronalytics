@@ -1029,9 +1029,8 @@
   const ROC_HIDDEN_HITTER = ['batSpeed', 'swingLength', 'attackAngle', 'attackDirection', 'swingPathTilt', 'nCompSwings', 'blastPct', 'idealAAPct', 'squaredUpPct', 'sprintSpeed'];
   const ALL_ROC_HIDDEN = ROC_HIDDEN_PITCHER.concat(ROC_HIDDEN_HITTER);
 
-  // Profile cells for the Free Agents tabs: age, role and list source, on a
-  // COPY of the row (the source rows are shared by every tab).
-  const FG_STATUS_LABEL = { IS_FA: 'FA', PROBABLY_FA: 'Prob FA', TOSSUP: 'Toss-up' };
+  // Profile cells for the Free Agents tabs: age and role, on a COPY of the
+  // row (the source rows are shared by every tab).
   // The client re-aggregation does not carry `position`, so read it from the
   // shipped hitter rows (built once; any MLB row of the player carries it).
   let _faPosById = null;
@@ -1046,13 +1045,8 @@
   }
   function faProfile(r) {
     const info = (DataStore.freeAgentInfo || {})[r.mlbId] || {};
-    const src = [];
-    if (info.fgStatus) src.push(FG_STATUS_LABEL[info.fgStatus] || info.fgStatus);
-    if ((info.sources || []).indexOf('released') !== -1) src.push('Released');
-    if ((info.sources || []).indexOf('elected') !== -1) src.push('Elected FA');
     return Object.assign({}, r, {
       faAge: info.age != null ? info.age : null,
-      faSource: src.join(' / ') || null,
       // A role stated by hand in free_agents.json (ROLE_SP in build_free_agents.py) wins over the season's games.
       faRole: r.pitcher ? (info.role || (Utils.seasonIsStarter(r) ? 'SP' : 'RP')) : null,
       position: r.hitter ? (r.position || faPosition(r.mlbId)) : r.position

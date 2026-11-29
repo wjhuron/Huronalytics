@@ -311,10 +311,8 @@ const COLUMNS = {
   }
   var age = { key: 'faAge', label: 'Age', format: Utils.formatInt, sortType: 'numeric', noPercentile: true, sectionStart: true,
     desc: 'Baseball age (as of June 30) in 2027, the first season of a new contract.', group: 'fa_profile' };
-  var source = { key: 'faSource', label: 'FA Source', format: function (v) { return v || '--'; }, sortType: 'string', noPercentile: true,
-    desc: 'Where the player comes from: FanGraphs free-agent tracker status (FA, Prob FA, Toss-up), Released, or Elected FA (your transaction lists).', group: 'fa_profile' };
   var role = { key: 'faRole', label: 'Role', format: function (v) { return v || '--'; }, sortType: 'string', align: 'center', noPercentile: true,
-    desc: 'SP if he started at least half of his 2026 games, else RP (the hpWAR Full unit rule).', group: 'fa_profile' };
+    desc: 'SP if he started at least half of his 2026 games, else RP (the hpWAR Full unit rule). A role stated by hand for a free agent who will be signed as a starter wins over his 2026 games.', group: 'fa_profile' };
   var pos = { key: 'position', label: 'Pos', format: function (v) { return v || '--'; }, sortType: 'string', align: 'center', noPercentile: true,
     desc: 'Primary 2026 position.', group: 'fa_profile' };
   function runs(key, label, desc) {
@@ -322,7 +320,7 @@ const COLUMNS = {
   }
   var P = 'pitcherStats', PB = 'pitcherBattedBall', PS = 'pitcherSwingDecisions';
   COLUMNS.faPitchers = COLUMNS.pitcherStats.filter(function (c) { return c.group === 'info'; })
-    .concat([age, role, source])
+    .concat([age, role])
     .concat(picks('fa_2026', [[P, 'g'], [P, 'gs'], [P, 'ip'], [P, 'era'], [P, 'fip'], [P, 'xFIP'], [P, 'siera'], [P, 'hdERA'], [P, 'hWAR'], [P, 'fWAR']]))
     .concat(picks('fa_skills', [[P, 'kPct'], [P, 'bbPct'], [P, 'kbbPct'], [PS, 'cswPct'], [PS, 'swStrPct'], [PB, 'xwOBA'], [PB, 'hardHitPct'],
                                 [PB, 'barrelPctAgainst'], [PB, 'gbPct'], [P, 'stuffScore'], [P, 'locPlus'], [P, 'pitcherPlus']]))
@@ -331,7 +329,7 @@ const COLUMNS = {
   var hpos = Object.assign({}, pos);
   var HINFO = { _rank: 1, hitter: 1, team: 1, stands: 1 };   // hitterStats' info group also holds PA/G/AB
   COLUMNS.faHitters = COLUMNS.hitterStats.filter(function (c) { return HINFO[c.key]; })
-    .concat([age, hpos, source])
+    .concat([age, hpos])
     .concat(picks('fa_2026', [[H, 'pa'], [H, 'wRCplus'], [H, 'xWRCplus'], [H, 'avg'], [H, 'obp'], [H, 'slg'], [H, 'hr'], [H, 'sb'], [H, 'hWAR'], [H, 'fWAR']]))
     .concat([runs('hBatRuns', 'Bat', 'hdWAR batting runs (2026).'), runs('hBsrRuns', 'BsR', 'hdWAR baserunning runs (2026).'),
              runs('hFldRuns', 'Fld', 'hdWAR fielding runs (2026, Savant fielding run value).'), runs('hPosRuns', 'Pos', 'hdWAR positional runs (2026).')])
