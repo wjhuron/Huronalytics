@@ -173,6 +173,11 @@
         dateEndInput.disabled = false; dateEndInput.title = '';
       }
     }
+    // The heavy chunk can arrive with no micro data in it (Aggregator.load then
+    // settles with loaded === false). Until 2026-11-29 vs Hand and the view
+    // toggle were enabled anyway: vs Hand showed season rows and Team showed an
+    // empty table (SITE_LOAD_STATES.md, L7). Leave them off; refresh() shows why.
+    if (!Aggregator.loaded) return;
     if (vsHandSelect) { vsHandSelect.disabled = false; vsHandSelect.title = ''; }
     var vmGroup = document.getElementById('view-mode-group');
     if (vmGroup) vmGroup.style.display = FA_TABS[currentTab] ? 'none' : '';
@@ -1238,7 +1243,8 @@
       return;
     }
     // One line for whatever background data is missing for good; none otherwise.
-    setDataBanner(DataStore.heavyFailed ? HEAVY_FAIL_TEXT : (DataStore.tablesFailed ? TABLES_FAIL_TEXT : null));
+    setDataBanner((DataStore.heavyFailed || (microSettled && !Aggregator.loaded)) ? HEAVY_FAIL_TEXT
+                  : (DataStore.tablesFailed ? TABLES_FAIL_TEXT : null));
     let dataTab = TAB_DATA[currentTab] || 'pitcher';
 
     const hasPitchTypeFilter = selectedPitchTypes.length > 0 && !(selectedPitchTypes.length === 1 && selectedPitchTypes[0] === 'All');

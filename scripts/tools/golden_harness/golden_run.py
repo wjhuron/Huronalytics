@@ -81,9 +81,21 @@ INPUT_CACHES = {
 NO_RESTORE = {'data/game_weather_rs.json'}
 
 
+def _git(*args):
+    """Output of a git command in REPO, or None when git cannot answer."""
+    import subprocess
+    try:
+        out = subprocess.run(['git', '-C', REPO] + list(args), capture_output=True,
+                             text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return out.stdout.strip() if out.returncode == 0 else None
+
+
 def run(label):
     sys.path.insert(0, REPO)
     os.chdir(REPO)
+    head_before = _git('rev-parse', 'HEAD')
     try:                       # post-reorg layout
         from pipeline import process_data, fetch as pipeline_fetch
         from pipeline.utils import MLB_TEAMS
@@ -160,6 +172,25 @@ def run(label):
     print(f"restored {restored} files from prestate")
     if missing:
         print(f"NO PRESTATE COPY (left as run output): {missing}")
+
+    # A pull that lands mid-run (auto-pull.sh, after a CI push) rewrites tracked
+    # files under data/. Their mtime is then newer than this run's start, so the
+    # loop above took them for pipeline output and copied the PRE-pull prestate
+    # over them: the worktree now holds old artifacts that git shows as modified,
+    # and the carried keys in this run mixed two generations of data/
+    # (scripts/audits/WORKTREE_STATES.md, T5). Nothing can repair the run; say so.
+    head_after = _git('rev-parse', 'HEAD')
+    if head_before and head_after and head_before != head_after:
+        pulled = set((_git('diff', '--name-only', head_before, head_after) or '').split('\n'))
+        stale = sorted(rel for rel in manifest if rel in pulled and rel not in NO_RESTORE)
+        print(f"\nWARNING: HEAD moved during this run ({head_before[:9]} -> {head_after[:9]}). "
+              f"Run '{label}' is NOT valid for a compare: discard it and run again.")
+        if stale:
+            print(f"  {len(stale)} files the pull updated were then overwritten with their "
+                  f"PRE-pull copy. Bring them back to HEAD (check first that none holds an "
+                  f"edit you keep):")
+            for i in range(0, len(stale), 6):
+                print("    git checkout HEAD -- " + " ".join(stale[i:i + 6]))
 
 
 NOISE_RES = [
