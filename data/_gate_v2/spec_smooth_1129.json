@@ -1,0 +1,13 @@
+{
+  "MCW2":     {"params": {"min_child_weight": 2}},
+  "MCW40":    {"params": {"min_child_weight": 40}},
+  "MCW150":   {"params": {"min_child_weight": 150}},
+  "MCW600":   {"params": {"min_child_weight": 600}},
+  "MCW2400":  {"params": {"min_child_weight": 2400}},
+  "BIN64":    {"params": {"max_bin": 64}},
+  "BIN32":    {"params": {"max_bin": 32}},
+  "BIN16":    {"params": {"max_bin": 16}},
+  "LAMBDA6":  {"params": {"reg_lambda": 6}},
+  "LAMBDA24": {"params": {"reg_lambda": 24}},
+  "LAMBDA100":{"params": {"reg_lambda": 100}}
+}
