@@ -350,28 +350,30 @@ const COLUMNS = {
   function anyPicks(tabs, group, keys) {
     return keys.map(function (k, i) { return anyPick(tabs, k, group, i === 0); });
   }
-  var club = { key: 'aaaClub', label: 'AAA Club', format: function (v) { return v || '--'; }, sortType: 'string', align: 'center', noPercentile: true,
-    desc: 'The Triple-A club he played for last in 2026. The Team column is the MLB organization he left.', group: 'fa_profile' };
   var fbVelo = { key: 'fbVelo', label: 'FB Velo', format: Utils.formatDecimal(1), sortType: 'numeric', group: 'fa_aaa_skills',
     desc: 'Average velocity (mph) of his primary fastball in Triple-A. Ranked against the MLB pool, like Stuff+ and Loc+ here: a pitch is the same pitch at any level.' };
   var aaaRole = Object.assign({}, role, { desc: 'SP or RP as the offseason sheet lists him.' });
   var aaaPos = Object.assign({}, hpos, { desc: 'Position as the offseason sheet lists him.' });
   var PT = [P, PS, PB, 'pitchMetrics'], HTABS = [H, HB, HS, HT];
   COLUMNS.faAAAPitchers = COLUMNS.pitcherStats.filter(function (c) { return c.group === 'info' && !c.isCompare; })
-    .concat([age, aaaRole, club])
+    .concat([age, aaaRole])
     .concat(anyPicks(PT, 'fa_aaa', ['g', 'gs', 'ip', 'tbf', 'era', 'hdERA']))
     .concat(anyPicks(PT, 'fa_aaa_skills', ['kPct', 'bbPct', 'kbbPct', 'swStrPct', 'chasePct', 'xwOBA', 'xwOBAcon', 'hardHitPct',
                                            'barrelPctAgainst', 'gbPct']))
     .concat([fbVelo])
     .concat(anyPicks(PT, 'fa_aaa_skills', ['stuffScore', 'locPlus', 'pitcherPlus']).map(function (c) { delete c.sectionStart; return c; }));
   COLUMNS.faAAAHitters = COLUMNS.hitterStats.filter(function (c) { return HINFO[c.key] && c.key !== 'stands'; })
-    .concat([age, aaaPos, club])
+    .concat([age, aaaPos])
     .concat(anyPicks(HTABS, 'fa_aaa', ['g', 'pa', 'wRCplus', 'xWRCplus', 'avg', 'obp', 'slg', 'hr', 'sb', 'bbPct', 'kPct']).map(function (c) {
       // xwRC+ here is on the Triple-A scale (the AAA card's method), not the MLB formula of the hitter tabs.
       return c.key !== 'xWRCplus' ? c : Object.assign({}, c, { desc: 'wRC+ from expected wOBA, on the Triple-A scale: 100 is the Triple-A average. It is 100 plus the Triple-A wRC+ per point of wOBA times his xwOBA against the Triple-A mean, so it ranks exactly as xwOBA does. The MLB formula reads a Triple-A line about 17 points high and is not used here.' });
     }))
     .concat(anyPicks(HTABS, 'fa_aaa_skills', ['wOBA', 'xwOBA', 'xSLG', 'ev95', 'hardHitPct', 'barrelPct', 'chasePct', 'whiffPct',
-                                              'izContactPct', 'bbPlus', 'sdPlus', 'ctPlus', 'processPlus', 'batSpeed']));
+                                              'izContactPct', 'bbPlus', 'sdPlus', 'ctPlus', 'processPlus', 'batSpeed']).map(function (c) {
+      // The four grades read 100 = the Triple-A average here (the AAA card's rule), not 100 = MLB average.
+      if (['bbPlus', 'sdPlus', 'ctPlus', 'processPlus'].indexOf(c.key) === -1) return c;
+      return Object.assign({}, c, { desc: c.label + ' on the Triple-A scale: 100 is the Triple-A average, as on the AAA cards. The MLB-scale grade is divided by the Triple-A mean of that grade.' + (c.key === 'bbPlus' ? ' It carries no bat-speed prior, because Triple-A bat tracking covers few swings.' : '') });
+    }));
 })();
 
 const Leaderboard = {

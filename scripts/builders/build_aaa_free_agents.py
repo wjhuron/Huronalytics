@@ -17,6 +17,7 @@ FanGraphs' Triple-A line, as on a ROC row. Games, starts and innings are the off
 Percentiles are against ALL of Triple-A, the cards' ruler:
   hitters   data/aaa_hitter_quantiles_rs.json, the table ROC rows rank against (rank_in_quantiles)
   pitchers  the Triple-A pitchers inside Savant's line (1.25 batters faced per team game; cards.pitcher.aaa_qualified)
+  hitter grades (BB+, SD+, CT+, Process+) read 100 = the Triple-A average, as on the AAA cards (H_GRADES)
   Stuff+, Loc+ and fastball velocity are pitch metrics: they show on the MLB scale and rank against the MLB pool, read
   from the shipped MLB rows (value -> stored percentile), the rule of the AAA cards (AAA_MLB_RULED).
 The direction of a percentile (is a low value good?) is read from the shipped MLB rows, not listed here a second time.
@@ -54,6 +55,10 @@ ENTRY = re.compile(r'^(?:(\d{1,2})/(\d{1,2}):\s*)?(\S+)\s+(.*?)(\*)?\s*(?:\(([^(
 # major-league free-agent class (the post-World Series elections), established big leaguers whose Triple-A time is a rehab
 # stint. The 11/20 non-tenders stay, and so does every minor-league free agent and every released player.
 MLB_FA_KEEP_FROM = f'{B.BASE_SEASON}-11-20'
+# Hitter grades read 100 = the Triple-A average, the AAA card's rule (cards/milb_corpus.py _AAA_GRADES / apply_aaa_ruler):
+# row key -> pool key. The pool holds them on the MLB scale; the value shown is pool value / the PA-weighted Triple-A mean
+# x 100. BB+ reads the prior-free value, because Triple-A bat speed covers 3.7% of swings.
+H_GRADES = {'bbPlus': 'bbPlusNoBat', 'ctPlus': 'ctPlus', 'sdPlus': 'sdPlus', 'processPlus': 'processPlus'}
 PITCHER_LABEL = re.compile(r'^(RH|LH)?(SP|RP|P)$')
 # Leaderboard key -> FanGraphs Triple-A column (the official line), as in build_aaa_hitter_quantiles.py.
 OFFICIAL = {'pa': 'PA', 'avg': 'AVG', 'obp': 'OBP', 'slg': 'SLG', 'ops': 'OPS', 'iso': 'ISO', 'babip': 'BABIP', 'wOBA': 'wOBA',
@@ -173,6 +178,12 @@ def main():
     # The xwOBA is the hitter pool's, the one this file shows, so the column ranks exactly as the xwOBA beside it (the card
     # reads the raw corpus pool, a few points apart for some hitters).
     xw_pool = {m: v['xwOBA'] for m, v in pool_h.items() if v.get('xwOBA') is not None}
+    grade_mean, grade_q = {}, {}
+    for k, src in H_GRADES.items():
+        both = [(v[src], v.get('pa') or 0) for v in pool_h.values() if v.get(src) is not None]
+        grade_mean[k] = sum(a * n for a, n in both) / sum(n for _a, n in both)
+        grade_q[k] = [float(x) for x in np.percentile([a for a, _n in both], np.arange(101))]
+    print('hitter grades on the Triple-A scale; Triple-A means on the MLB scale: ' + ', '.join(f'{k} {v:.1f}' for k, v in grade_mean.items()))
     fg_lines = [v['line'] for v in fg.values() if v.get('line')]
     fit = [l for l in fg_lines if l.get('PA', 0) >= 100 and l.get('wOBA') is not None and l.get('wRC+') is not None]
     xw_slope = float(np.polyfit([l['wOBA'] for l in fit], [l['wRC+'] for l in fit], 1, w=np.sqrt([l['PA'] for l in fit]))[0])
@@ -252,11 +263,17 @@ def main():
             for k, col in OFFICIAL.items():
                 row[k] = official.get(col) if official else s.get(k)
             row['officialLine'] = 'FanGraphs' if official else 'corpus'
+            for k, src in H_GRADES.items():
+                v = s.get(src)
+                row[k] = v / grade_mean[k] * 100 if v is not None else None
+                row.pop(k + '_pctl', None)
+                if v is not None:
+                    row[k + '_pctl'] = rank_in_quantiles(grade_q[k], v)     # the rank of the pool value: a rescale keeps the order
             xw_raw = row.get('xwOBA')
             row['xWRCplus'] = 100 + xw_slope * (xw_raw - xw_lg) if xw_raw is not None else None
             for k in H_KEYS + list(OFFICIAL):
                 v = row.get(k)
-                if v is None or k not in quant_h or k in ('pa',):
+                if v is None or k not in quant_h or k in ('pa',) or k in H_GRADES:
                     continue
                 p = rank_in_quantiles(quant_h[k], v)
                 row[k + '_pctl'] = 100 - p if k in HITTER_INVERT_PCTL else p
@@ -290,9 +307,8 @@ def main():
              'xWRCplus': 100.0, 'xwOBA': xw_lg, 'xSLG': wmean(allh, 'xSLG', '_pa'), 'ev95': wmean(allh, 'ev95', 'nBip'),
              'hardHitPct': wmean(allh, 'hardHitPct', 'nBip'), 'barrelPct': wmean(allh, 'barrelPct', 'nBip'),
              'chasePct': wmean(allh, 'chasePct', 'count'), 'whiffPct': wmean(allh, 'whiffPct', 'nSwings'),
-             'izContactPct': wmean(allh, 'izContactPct', 'nSwings'), 'bbPlus': wmean(allh, 'bbPlus', 'nBip'),
-             'sdPlus': wmean(allh, 'sdPlus', 'count'), 'ctPlus': wmean(allh, 'ctPlus', 'nSwings'),
-             'processPlus': wmean(allh, 'processPlus', '_pa'), 'batSpeed': wmean(allh, 'batSpeed', 'nCompSwings')}
+             'izContactPct': wmean(allh, 'izContactPct', 'nSwings'), 'bbPlus': 100.0, 'sdPlus': 100.0, 'ctPlus': 100.0,
+             'processPlus': 100.0, 'batSpeed': wmean(allh, 'batSpeed', 'nCompSwings')}       # the grades are 100 by construction
     print('Triple-A averages, pitchers: ' + ', '.join(f'{k} {v:.3f}' for k, v in avg_p.items() if v is not None))
     print('Triple-A averages, hitters:  ' + ', '.join(f'{k} {v:.3f}' for k, v in avg_h.items() if v is not None))
     if len(pitchers) < 50 or len(hitters) < 50:
