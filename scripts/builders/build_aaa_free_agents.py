@@ -25,7 +25,8 @@ The direction of a percentile (is a low value good?) is read from the shipped ML
 The pools and CI: the corpus is local and gitignored, so this file is built here and committed, like
 aaa_hitter_quantiles_rs.json. The site fetches it directly; no pipeline run is needed.
 
-    .venv/bin/python scripts/builders/build_aaa_free_agents.py /path/to/2026-27-MLB-Offseason.xlsx
+    .venv/bin/python scripts/builders/build_aaa_free_agents.py /path/to/2026-27-MLB-Offseason.xlsx [--retag]
+    --retag reads the MiLB2026 NEW, ROC and AAA tabs again (about 4 minutes) and refreshes the re-tagged Stuff+ cache.
     (the sheet as File > Download > Microsoft Excel, or the {tab: rows} JSON the sync tools use)
 """
 import json
@@ -59,6 +60,13 @@ MLB_FA_KEEP_FROM = f'{B.BASE_SEASON}-11-20'
 # row key -> pool key. The pool holds them on the MLB scale; the value shown is pool value / the PA-weighted Triple-A mean
 # x 100. BB+ reads the prior-free value, because Triple-A bat speed covers 3.7% of swings.
 H_GRADES = {'bbPlus': 'bbPlusNoBat', 'ctPlus': 'ctPlus', 'sdPlus': 'sdPlus', 'processPlus': 'processPlus'}
+# Re-tagged Stuff+ (2026-11-29, per Wally). The MiLB2026 NEW tab holds pitchers whose pitch types he re-tagged by hand, and CI
+# writes a per-pitch Stuff+ there on those tags (MLB scale). For a pitcher on these tabs who is also in NEW, Stuff+ is the mean
+# of his NEW-tab per-pitch grades over the same Triple-A regular-season games, not the pool's value on the feed's tags.
+# CI does not grade a NEW row that is also on the ROC or AAA tab (a game against Rochester); such a pitch takes the ROC / AAA
+# tab's grade when the two tabs carry the SAME pitch type, and is left out when they differ (its grade is on the other tag).
+# `--retag` reads the three tabs and rewrites the cache; a plain run applies the cache as it stands.
+RETAG_CACHE = os.path.join(DATA, '_milb2026', 'new_tab_stuff.json')
 PITCHER_LABEL = re.compile(r'^(RH|LH)?(SP|RP|P)$')
 # Leaderboard key -> FanGraphs Triple-A column (the official line), as in build_aaa_hitter_quantiles.py.
 OFFICIAL = {'pa': 'PA', 'avg': 'AVG', 'obp': 'OBP', 'slg': 'SLG', 'ops': 'OPS', 'iso': 'ISO', 'babip': 'BABIP', 'wOBA': 'wOBA',
@@ -117,6 +125,57 @@ def unsigned_departures(sheet):
     return out, bad
 
 
+def retag_stuff(new_rows, rocaaa_rows):
+    """{mlbId: {'stuff', 'n', 'graded', 'filled', 'tagDiff', 'name'}} from the NEW tab's per-pitch Stuff+ (see RETAG_CACHE).
+    A pitcher is identified through the game: (gamePk, name) in the corpus player table, never by name alone."""
+    import csv
+    import gzip
+    import pandas as pd
+    blank = lambda p: str(p.get('Stuff+') or '').strip() in ('', 'None')
+    man = pd.read_csv(os.path.join(DATA, '_milb2026', 'manifest.csv'), usecols=['game_pk', 'level', 'gameType'])
+    aaa_reg = set(man[(man.level == 'AAA') & (man.gameType == 'R')].game_pk.astype(str))
+    ids = {}
+    with gzip.open(os.path.join(DATA, '_milb2026', 'players.csv.gz'), 'rt') as fh:
+        for r in csv.DictReader(fh):
+            ids.setdefault((r['game_pk'], r['name']), set()).add(r['mlbId'])
+    other = {p['PitchID']: p for p in rocaaa_rows}
+    out = {}
+    for p in new_rows:
+        pk = p['PitchID'].split('_')[0]
+        if pk not in aaa_reg:
+            continue
+        m = ids.get((pk, p['Pitcher']))
+        if not m or len(m) != 1:
+            continue
+        e = out.setdefault(next(iter(m)), {'sum': 0.0, 'n': 0, 'graded': 0, 'filled': 0, 'tagDiff': 0, 'name': p['Pitcher']})
+        e['n'] += 1
+        if not blank(p):
+            e['sum'] += float(p['Stuff+']); e['graded'] += 1
+            continue
+        o = other.get(p['PitchID'])
+        if o is not None and not blank(o):
+            if o.get('Pitch Type') == p.get('Pitch Type'):
+                e['sum'] += float(o['Stuff+']); e['graded'] += 1; e['filled'] += 1
+            else:
+                e['tagDiff'] += 1
+    return {mid: {'stuff': e['sum'] / e['graded'], 'n': e['n'], 'graded': e['graded'], 'filled': e['filled'],
+                  'tagDiff': e['tagDiff'], 'name': e['name']} for mid, e in out.items() if e['graded']}
+
+
+def refresh_retag_cache():
+    from pipeline.fetch import DIVISION_WORKBOOK_IDS, NEW_TAB_WORKBOOK, _gspread_client, read_pitches_from_sheet, read_scratch_tab_pitches
+    gc = _gspread_client()
+    new_rows = read_scratch_tab_pitches('NEW', gc)
+    rocaaa = read_pitches_from_sheet(gc, DIVISION_WORKBOOK_IDS[NEW_TAB_WORKBOOK], only_tabs={'ROC', 'AAA'})
+    got = retag_stuff(new_rows, rocaaa)
+    if len(got) < 20:
+        sys.exit(f'Only {len(got)} NEW-tab pitchers came back with a Stuff+; the cache is NOT rewritten. Check the NEW tab.')
+    with open(RETAG_CACHE + '.tmp', 'w') as f:
+        json.dump({'read': date.today().isoformat(), 'pitchers': got}, f, ensure_ascii=False)
+    os.replace(RETAG_CACHE + '.tmp', RETAG_CACHE)
+    print(f'NEW tab read: {len(new_rows)} rows, {len(got)} pitchers with Triple-A regular-season grades -> {os.path.relpath(RETAG_CACHE, ROOT)}')
+
+
 def mlb_ruler(rows, key):
     """(sorted values, their stored percentiles) from the shipped MLB rows: the MLB pool's own ruler for a pitch metric."""
     pairs = sorted((r[key], r[key + '_pctl']) for r in rows
@@ -134,12 +193,15 @@ def low_is_good(rows, key):
 
 
 def main():
-    if len(sys.argv) != 2:
+    args = [a for a in sys.argv[1:] if a != '--retag']
+    if len(args) != 1:
         sys.exit(__doc__)
+    if '--retag' in sys.argv:
+        refresh_retag_cache()
     for p, fix in ((POOL_P, 'scripts/research/cards/aaa_pitcher_pool.py'), (POOL_H, 'scripts/research/cards/aaa_relative_grades.py')):
         if not os.path.exists(p):
             sys.exit(f'{p} is missing; nothing written. Rebuild it (alone on this machine): .venv/bin/python {fix}')
-    deps, bad = unsigned_departures(read_sheet(sys.argv[1]))
+    deps, bad = unsigned_departures(read_sheet(args[0]))
     tx = B.transaction_ids(sorted({d['date'] for d in deps}))
     blocked = set(B.SIGNED) | set(B.RETIRED) | set(B.REMOVED)
     by_id, no_id, n_blocked, n_hand, n_mlb_fa = {}, [], 0, 0, 0
@@ -217,6 +279,15 @@ def main():
     rulers = {k: mlb_ruler(mlb_p, k) for k in MLB_RULED}
     inv_p = {k: low_is_good(mlb_p, k) for k in P_KEYS + list(MLB_RULED)}
     inv_p['hdERA'] = True if inv_p.get('hdERA') is None else inv_p['hdERA']
+    retag = {}
+    if os.path.exists(RETAG_CACHE):
+        with open(RETAG_CACHE) as f:
+            _rt = json.load(f)
+        retag = _rt['pitchers']
+        print(f"re-tagged Stuff+: cache of {len(retag)} NEW-tab pitchers, read {_rt['read']} (refresh with --retag)")
+    else:
+        print(f're-tagged Stuff+: NO cache at {os.path.relpath(RETAG_CACHE, ROOT)}; every Stuff+ is the pool value. Build it with --retag.')
+    n_retag = 0
     print(f'Triple-A pitcher ruler: {len(qual)} of {len(pool_p["pitchers"])} pitchers clear {PCTL_BF_PER_GAME_MLB} BF per team game; '
           f'low is good for {sorted(k for k, v in inv_p.items() if v)}; no shipped rank, so no colour: {sorted(k for k, v in inv_p.items() if v is None)}')
 
@@ -240,6 +311,10 @@ def main():
                 row[k] = s.get(k)
             for k, src in MLB_RULED.items():
                 row[k] = s.get(src)
+            rt = retag.get(str(mid))
+            if rt:
+                row.update(stuffScorePool=row['stuffScore'], stuffScore=rt['stuff'], stuffSource='NEW tab', stuffPitches=rt['graded'])
+                n_retag += 1
             for k in P_KEYS + list(MLB_RULED):
                 v = row.get(k)
                 if v is None or inv_p.get(k) is None:
@@ -320,6 +395,7 @@ def main():
         json.dump(out, f, separators=(',', ':'), ensure_ascii=False)
     os.replace(OUT + '.tmp', OUT)
     n_fg = sum(r['officialLine'] == 'FanGraphs' for r in hitters)
+    print(f're-tagged Stuff+ applied to {n_retag} of {len(pitchers)} pitchers (the NEW-tab pitchers who are on these tabs)')
     print(f'wrote {os.path.relpath(OUT, ROOT)}: {len(pitchers)} pitchers, {len(hitters)} hitters '
           f'({n_fg} hitters on the FanGraphs Triple-A line, {len(hitters) - n_fg} on the corpus line; {os.path.getsize(OUT) // 1024} KB)')
     for d in no_id:

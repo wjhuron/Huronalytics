@@ -361,7 +361,12 @@ const COLUMNS = {
     .concat(anyPicks(PT, 'fa_aaa_skills', ['kPct', 'bbPct', 'kbbPct', 'swStrPct', 'chasePct', 'xwOBA', 'xwOBAcon', 'hardHitPct',
                                            'barrelPctAgainst', 'gbPct']))
     .concat([fbVelo])
-    .concat(anyPicks(PT, 'fa_aaa_skills', ['stuffScore', 'locPlus', 'pitcherPlus']).map(function (c) { delete c.sectionStart; return c; }));
+    .concat(anyPicks(PT, 'fa_aaa_skills', ['stuffScore', 'locPlus', 'pitcherPlus']).map(function (c) {
+      delete c.sectionStart;
+      // Stuff+ here: MLB scale; on the hand re-tagged pitch types for a pitcher who is in the NEW tab (build_aaa_free_agents.py).
+      if (c.key === 'stuffScore') c.desc = 'Stuff+ of his Triple-A pitches on the MLB scale (100 is the MLB average), ranked against the MLB pool. For a pitcher in the NEW tab of the MiLB2026 workbook, it is the mean of the per-pitch grades on the re-tagged pitch types; for every other pitcher it is on the pitch types of the feed.';
+      return c;
+    }));
   COLUMNS.faAAAHitters = COLUMNS.hitterStats.filter(function (c) { return HINFO[c.key] && c.key !== 'stands'; })
     .concat([age, aaaPos])
     .concat(anyPicks(HTABS, 'fa_aaa', ['g', 'pa', 'wRCplus', 'xWRCplus', 'avg', 'obp', 'slg', 'hr', 'sb', 'bbPct', 'kPct']).map(function (c) {
