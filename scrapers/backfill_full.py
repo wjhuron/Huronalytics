@@ -64,6 +64,7 @@ from scrapers.backfill_supplement import (
     _retry_sheets_call, read_sheet_with_retry, update_cells_with_retry,
     download_statcast,
 )
+from scrapers.sheets_append import RowsMoved, check_rows_unmoved
 from scrapers.sheet_precision import (
     PRECISION, NUMBER_FORMATS, STRING_COLS, TIME_COLS, TILT_MINUTES,
     UNFORMATTED_COLS, fmt, as_float, stored_decimals, tilt_minutes, tilt_gap,
@@ -2471,6 +2472,16 @@ def write_report(changes, missing, ledger, path, unexplained_zones=None):
 
 
 # ── Apply ────────────────────────────────────────────────────────────────────
+# Tracked columns that a neutral (x) column is computed from. The movement pair
+# feeds xIndVrtBrk / xHorzBrk and, through them, xVAA / xHAA; RTilt and Velocity
+# pick the movement model's cell; the rest are read by backfill_neutral_metrics
+# (its NEED tuple) for the pitch and hitter x columns.
+NEUTRAL_SOURCE_COLS = frozenset({
+    'Velocity', 'Spin Rate', 'Extension', 'ArmAngle', 'VAA', 'HAA',
+    'IndVertBrk', 'HorzBrk', 'RTilt',
+    'Distance', 'BatSpeed', 'SwingLength', 'ExitVelo', 'LaunchAngle', 'BBType'})
+
+
 def pin_formats(ws, header, cols):
     """Pin NUMBER_FORMATS over each column's full data range. Idempotent."""
     reqs = []
@@ -2494,6 +2505,22 @@ def apply_changes(ws, header, changes, chunk=40000):
     col_idx = {n: j for j, n in enumerate(header) if n}
     cells = [gspread.Cell(row=c.row, col=col_idx[c.col] + 1, value=c.new)
              for c in changes if c.col in col_idx]
+    # Each change carries the row number of this run's read and the PitchID it
+    # was built from. Confirm the two still agree in the sheet: the Savant and
+    # feed passes ran in between, and the zone repair writes after every tab
+    # has been read.
+    if cells and 'PitchID' in col_idx:
+        try:
+            check_rows_unmoved(
+                ws, col_idx['PitchID'] + 1,
+                {c.row: c.pitch_id for c in changes if c.col in col_idx},
+                label=ws.title,
+                read=lambda: _retry_sheets_call(
+                    lambda: ws.col_values(col_idx['PitchID'] + 1),
+                    'PitchID re-read'))
+        except RowsMoved as moved:
+            print(f"      NOT WRITTEN ({len(cells)} cells): {moved}")
+            return 0
     for i in range(0, len(cells), chunk):
         batch = cells[i:i + chunk]
         print(f"      writing cells {i + 1}..{i + len(batch)} of {len(cells)}",
@@ -2501,6 +2528,16 @@ def apply_changes(ws, header, changes, chunk=40000):
         update_cells_with_retry(ws, batch, value_input_option='USER_ENTERED')
         time.sleep(2)
     pin_formats(ws, header, {c.col for c in changes})
+    # A tracked value changed under its neutral twin. This sweep never writes
+    # the x columns, and nothing else notices: the reader would hand out the old
+    # neutral value beside the new tracked one.
+    stale = sorted({c.col for c in changes} & NEUTRAL_SOURCE_COLS)
+    if cells and stale:
+        print(f"      OWED: {', '.join(stale)} changed on {ws.title}. Their "
+              f"neutral columns are now out of date. Run "
+              f"scripts/builders/backfill_neutral_movement.py if IndVertBrk or "
+              f"HorzBrk is in that list, then "
+              f"scripts/builders/backfill_neutral_metrics.py (APPLY=1).")
     return len(cells)
 
 

@@ -46,6 +46,7 @@ if _ROOT not in _sys.path:
     _sys.path.insert(0, _ROOT)
 
 
+import contextlib
 import os
 import sys
 import math
@@ -370,7 +371,90 @@ def _df_to_rows(df):
     return out
 
 
+class RowsMoved(RuntimeError):
+    """A tab's rows are not where an earlier read of the same run found them."""
+
+
+def check_rows_unmoved(ws, pid_col, expected, label='', read=None):
+    """Re-read a tab's PitchID column and confirm each row still holds the pitch
+    the caller planned a write for. Call it right before any write that
+    addresses cells by ROW NUMBER from an earlier read.
+
+    Every backfill finds its cells by position. Nothing in the repo inserts,
+    deletes or sorts pitch rows, so the positions hold, but a hand sort or a
+    deleted row while a run is between its read and its write would put every
+    value on a neighbour's row with no error (scripts/audits/
+    PITCH_ROW_LIFECYCLE.md, R9). One column read per written tab closes that.
+
+    pid_col   1-based index of the PitchID column
+    expected  {sheet row (1-based): PitchID the caller read there}
+    read      optional callable returning the column's values (tests, or a
+              caller with its own retry wrapper)
+    Returns the number of rows checked. Raises RowsMoved, naming the first
+    rows that differ; the caller must then write NOTHING to that tab.
+    """
+    if not expected:
+        return 0
+    if read is None:
+        col = _sheets_retry(lambda: ws.col_values(pid_col),
+                            label=f'{label} PitchID re-read')
+    else:
+        col = read()
+    moved = []
+    for row in sorted(expected):
+        want = str(expected[row] or '')
+        got = str(col[row - 1]) if 0 < row <= len(col) else ''
+        if got != want:
+            moved.append((row, want, got))
+    if moved:
+        shown = '; '.join(f"row {r}: read {w or '(blank)'}, now {g or '(blank)'}"
+                          for r, w, g in moved[:3])
+        raise RowsMoved(
+            f"{label}: {len(moved)} of {len(expected)} rows no longer hold the "
+            f"PitchID this run read there ({shown}). The tab was sorted or "
+            f"edited during the run. Nothing was written to it; run the tool "
+            f"again for this tab.")
+    return len(expected)
+
+
+@contextlib.contextmanager
+def _tab_lock(wb_id, team, verbose=True):
+    """Hold one machine-wide lock per (workbook, tab) from the dedupe read to
+    the write. push_team_data reads the existing PitchIDs, reads column A for
+    the first blank row, then writes a FIXED range: two invocations on one tab
+    could both read before either wrote, and the second write then replaced the
+    first (PITCH_ROW_LIFECYCLE.md, R6). The lock is a local file, so it
+    serializes runs on this machine only, which is where appends come from; CI
+    never appends."""
+    import fcntl
+    import tempfile
+    path = os.path.join(tempfile.gettempdir(),
+                        f'huronalytics_sheets_{str(wb_id)[:12]}_{team}.lock')
+    with open(path, 'w') as fh:
+        try:
+            fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            if verbose:
+                print(f"  [sheets] {team}: another run is appending to this "
+                      f"tab; waiting for it to finish...")
+            fcntl.flock(fh, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(fh, fcntl.LOCK_UN)
+
+
 def push_team_data(df, team, gc=None, verbose=True, dedupe=True):
+    """Append `df` to the tab named `team`, one invocation per tab at a time.
+    See _push_team_data for the contract; this wrapper only adds the lock."""
+    wb_id = _workbook_id_for_team(team)
+    if wb_id is None:
+        return _push_team_data(df, team, gc=gc, verbose=verbose, dedupe=dedupe)
+    with _tab_lock(wb_id, team, verbose=verbose):
+        return _push_team_data(df, team, gc=gc, verbose=verbose, dedupe=dedupe)
+
+
+def _push_team_data(df, team, gc=None, verbose=True, dedupe=True):
     """Append `df` (already filtered to one team's rows) to the sheet tab
     named `team` in whichever workbook owns that team.
 

@@ -11,8 +11,13 @@ every migrated tab of the six division workbooks — full-column overwrite each
 run, so retags, late-arriving arm angles, and model retrains all self-heal.
 
 Display rule (2026-07-18, per Wally): sheet cells hold NEAREST-INTEGER grades
-(99.6 -> 100); all aggregation everywhere uses the full-precision values (the
-rounded cells are never read back by anything).
+(99.6 -> 100); all aggregation everywhere uses the full-precision values.
+The cells ARE read back by one consumer: `_atom_of` in cards/pitcher.py takes
+the sheet cell first and computes a grade only when the cell is blank. So a tab
+this step fails to write keeps the grades of an OLDER run or bundle, and the
+cards print them (scripts/audits/PITCH_ROW_LIFECYCLE.md, R3). Every such tab is
+raised as a GitHub error annotation below, because the step itself is
+continue-on-error and a red line in its log is easy to miss.
 
 Cells with no grade (EP, unscorable rows, tabs the pipeline doesn't read like
 FCL/NEW) are written as blanks. Tabs whose header row isn't the migrated
@@ -64,6 +69,12 @@ def _status(exc):
         if f'[{c}]' in str(exc):
             return c
     return None
+
+
+def _annotate(message):
+    """Raise a GitHub Actions error annotation (shown on the run's summary
+    page). Outside Actions it is one more printed line."""
+    print(f"::error title=Sheets grade write::{message}")
 
 
 def _retry(fn, what, attempts=5):
@@ -132,6 +143,9 @@ def main():
         print(f"refusing to write: {' and '.join(missing)} dump(s) missing — "
               f"a full-column overwrite would blank those columns. "
               f"Columns keep their current values; re-run once the dump exists.")
+        _annotate(f"Sheets grades NOT written: {' and '.join(missing)} dump(s) "
+                  f"missing. Every tab keeps the grades of the previous run, "
+                  f"and the pitcher cards read those cells.")
         return
 
     gc = _gspread_client()
@@ -169,6 +183,10 @@ def main():
         # Non-zero so the run annotates truthfully, but only after every
         # other workbook has had its chance.
         print(f"FAILED after retries: {', '.join(failed)}")
+        _annotate(f"Sheets grades NOT written for {len(failed)} tab(s)/workbook(s): "
+                  f"{', '.join(failed)}. They keep the grades of the previous "
+                  f"run, and the pitcher cards read those cells. Dispatch the "
+                  f"workflow again to rewrite them.")
         sys.exit(1)
 
 

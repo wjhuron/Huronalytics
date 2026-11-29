@@ -61,6 +61,7 @@ def main(pitch_ids, apply=False):
                              f"Refusing to route it.")
         by_tab.setdefault(tab, []).append(pid)
 
+    wrote_any = []
     for label, sid in DIVISION_WORKBOOK_IDS.items():
         sh = _retry_sheets_call(lambda: gc.open_by_key(sid), 'workbook open')
         for ws in _retry_sheets_call(sh.worksheets, 'tab list'):
@@ -134,14 +135,36 @@ def main(pitch_ids, apply=False):
                 print(f"      blank: {', '.join(blank)}")
 
                 if apply:
+                    # `last` comes from the read at the top of this tab, and a
+                    # Savant download ran since. If a scrape appended meanwhile,
+                    # row last + 1 now holds its first pitch and this write
+                    # would replace it. Confirm the target row is still empty.
+                    there = _retry_sheets_call(
+                        lambda: ws.row_values(last + 1), 'target row re-read')
+                    if any(str(c).strip() for c in there):
+                        raise SystemExit(
+                            f"{tab} row {last + 1} is no longer empty (it holds "
+                            f"{there[jp] if jp < len(there) else 'data'}): "
+                            f"another run appended to this tab. Nothing was "
+                            f"written for {pid}. Run this tool again.")
                     _retry_sheets_call(
                         lambda: ws.update(f'A{last + 1}', [row],
                                           value_input_option='USER_ENTERED'),
                         'append row')
                     print(f"      WROTE row {last + 1}")
                     last += 1
+                    wrote_any.append(pid)
                 else:
                     print(f"      DRY RUN, nothing written")
+
+    if wrote_any:
+        # A new row holds feed values only. Its neutral columns, grades and
+        # cell formats come from other tools, and nothing runs them for you.
+        print(f"\nOWED for the {len(wrote_any)} appended rows, in this order:\n"
+              f"  1. python3 scripts/ops/fix_unformatted_blocks.py --apply   (Game Date and tilt formats)\n"
+              f"  2. scrapers/backfill_supplement.py for those dates, if PlateX/PlateZ were left blank\n"
+              f"  3. scripts/builders/backfill_neutral_movement.py, then backfill_neutral_metrics.py (APPLY=1)\n"
+              f"  4. the update-leaderboard workflow, which writes Stuff+ and Loc+")
 
 
 if __name__ == '__main__':

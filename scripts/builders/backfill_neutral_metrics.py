@@ -42,6 +42,7 @@ sys.path.insert(0, ROOT)
 from pipeline import neutral_move as NM
 from pipeline.fetch import (_gspread_client, DIVISION_WORKBOOK_IDS, EXTRA_TABS_WORKBOOK, SCRATCH_TABS,
                             read_sheet_with_retry, sheets_call_with_retry)
+from scrapers.sheets_append import RowsMoved, check_rows_unmoved
 from pipeline.utils import MLB_TEAMS
 from scrapers.sheet_precision import NUMBER_FORMATS, PRECISION, fmt
 
@@ -228,9 +229,20 @@ def main():
         print('\nDRY RUN: no sheet was written. Set APPLY=1 to write.')
         return
 
+    not_written = []
     for ws, rows, ci, block, changed in plans:
         if changed == 0:
             print(f'  {ws.title}: no changes, skipped')
+            continue
+        # The block is written by row position from the read at the top of the run.
+        try:
+            check_rows_unmoved(ws, ci['PitchID'] + 1,
+                               {i + 2: (r[ci['PitchID']] if ci['PitchID'] < len(r) else '') for i, r in enumerate(rows[1:])},
+                               label=ws.title,
+                               read=lambda: sheets_call_with_retry(lambda: ws.col_values(ci['PitchID'] + 1)))
+        except RowsMoved as moved:
+            print(f'  NOT WRITTEN: {moved}', flush=True)
+            not_written.append(ws.title)
             continue
         header = add_columns(ws, rows[0])
         first = header.index(XCOLS[0])
@@ -243,6 +255,9 @@ def main():
             sheets_call_with_retry(lambda: ws.update(values=part, range_name=rng, value_input_option='USER_ENTERED'))
             time.sleep(1.0)
         print(f'  wrote {ws.title} ({changed} cells)', flush=True)
+    if not_written:
+        print(f'\nNOT COMPLETE: {len(not_written)} tabs were not written because their rows moved during the run: '
+              f'{", ".join(not_written)}. Run this tool again.')
     print('\nBackfill complete.')
 
 

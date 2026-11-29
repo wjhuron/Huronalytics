@@ -258,6 +258,7 @@ STATCAST_TO_MLB_EVENT = {
 #
 # Event is a free-form string (STRING_COLS), so it has no format entry.
 from scrapers.sheet_precision import NUMBER_FORMATS as SUPPLEMENT_NUMBER_FORMATS
+from scrapers.sheets_append import RowsMoved, check_rows_unmoved
 
 
 def pin_supplement_formats(ws, header, cols):
@@ -1247,6 +1248,25 @@ def main():
                         'row_values': row_vals,
                         'changes': row_changes,
                     })
+
+            # Every cell above is addressed by the row number of the read at the
+            # top of this tab, and the Savant download ran in between. Confirm
+            # the rows did not move before any value lands on them.
+            if cells_to_update and dry_run != 'yes':
+                try:
+                    check_rows_unmoved(
+                        ws, pitch_id_col + 1,
+                        {c.row: (rows[c.row - 1][pitch_id_col]
+                                 if pitch_id_col < len(rows[c.row - 1]) else '')
+                         for c in cells_to_update},
+                        label=ws.title,
+                        read=lambda: _retry_sheets_call(
+                            lambda: ws.col_values(pitch_id_col + 1),
+                            'PitchID re-read'))
+                except RowsMoved as _moved:
+                    print(f"  NOT WRITTEN ({len(cells_to_update)} cells): {_moved}")
+                    cells_to_update = []
+                    team_report_rows = []
 
             if cells_to_update and dry_run == 'yes':
                 print(f"  DRY RUN: would write {len(cells_to_update)} cells "

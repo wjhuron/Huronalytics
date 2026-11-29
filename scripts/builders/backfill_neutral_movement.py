@@ -39,6 +39,7 @@ from pipeline import neutral_move as NM
 from pipeline.fetch import (_gspread_client, DIVISION_WORKBOOK_IDS, EXTRA_TABS_WORKBOOK, SCRATCH_TABS,
                             read_sheet_with_retry)
 from pipeline.utils import MLB_TEAMS
+from scrapers.sheets_append import RowsMoved, check_rows_unmoved
 from scrapers import weather_obs
 from scrapers.pitcher2026 import VENUE_ELEVATION_FT_OVERRIDE
 
@@ -46,7 +47,10 @@ SIDECAR = os.path.join(ROOT, 'data', 'game_weather_rs.json')
 FEED = ('https://statsapi.mlb.com/api/v1.1/game/{pk}/feed/live?fields=gameData,datetime,dateTime,'
         'weather,temp,condition,wind,venue,id,name,location,elevation,defaultCoordinates,latitude,longitude')
 APPLY = os.environ.get('APPLY') == '1'
-HELD_CSV = os.path.expanduser('~/Downloads/neutral_backfill_held_rows.csv')
+# One file per run. A fixed name was overwritten by every run, so the list of
+# held cells from an earlier run was lost with no trace (PITCH_ROW_LIFECYCLE.md, R8).
+HELD_CSV = os.path.expanduser(
+    f"~/Downloads/neutral_backfill_held_rows_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv")
 
 
 # Games whose held cells were reviewed and RELEASED (Wally, 2026-11-20): the x value was
@@ -184,7 +188,15 @@ def main():
             print(f'  {tab}: {len(rows) - 1} rows read')
 
     store = upgrade_sidecar(store, sorted(all_pks))
-    if os.environ.get('NO_SIDECAR') != '1':
+    # The weather record is saved on an APPLY run only. A dry run used to save
+    # it too: the record then held newer air (forecast upgraded to archive) than
+    # the x movement on the sheet, and backfill_neutral_metrics, which reads the
+    # record from disk, wrote six metrics in that newer air beside old-air
+    # movement (PITCH_ROW_LIFECYCLE.md, R4). The dry-run plan below still uses
+    # the upgraded record in memory, so it shows what an APPLY would write.
+    if not APPLY:
+        print('DRY RUN: the weather record on disk was NOT changed.')
+    elif os.environ.get('NO_SIDECAR') != '1':
         tmp = SIDECAR + '.tmp'
         with open(tmp, 'w') as f:
             json.dump(store, f, indent=0, sort_keys=True)
@@ -251,9 +263,16 @@ def main():
         import csv
         with open(HELD_CSV, 'w', newline='') as f:
             w = csv.writer(f)
-            w.writerow(['Tab', 'PitchID', 'Game Date', 'Pitcher', 'Pitch Type', 'Column', 'Raw', 'x on sheet (kept)', 'x from model'])
-            w.writerows(held)
-        print(f'HELD: {len(held)} cells whose x value disagrees with the raw value were left as they are: {HELD_CSV}')
+            w.writerow(['Tab', 'PitchID', 'Game Date', 'Pitcher', 'Pitch Type', 'Column', 'Raw', 'x on sheet (kept)', 'x from model',
+                        'kept differs from model'])
+            w.writerows(h + ('yes' if abs(h[7] - h[8]) > 0.049 else 'no',) for h in held)
+        # The band was set for the OLD density model (x = raw times one factor). The nm1
+        # model puts valid cells outside it (2026-11-29 pickle: 0.75% of IVB and 1.8% of HB
+        # rows, Coors first), so most held cells already hold the model's value and need no
+        # review. The ones that differ are the ones to read.
+        n_diff = sum(1 for h in held if abs(h[7] - h[8]) > 0.049)
+        print(f'HELD: {len(held)} cells whose x value disagrees with the raw value were left as they are; '
+              f'{n_diff} of them DIFFER from the model value and need review, {len(held) - n_diff} already equal it: {HELD_CSV}')
     if not APPLY:
         print('\nDRY RUN: no sheet was written. Set APPLY=1 to write.')
         return
@@ -263,16 +282,34 @@ def main():
     with open(bpath, 'wb') as f:
         pickle.dump(backup, f)
     print(f'backup of the old x columns: {bpath}')
+    rows_by_tab = {tab: rows for _ws, tab, rows, _ci in tab_rows}
+    not_written = []
     for ws, tab, n, ci, new, changed in plans:
         if changed == 0:
             print(f'  {tab}: no changes, skipped')
+            continue
+        # Both columns are written whole, by row position from the read at the top; the
+        # feed and weather requests ran in between.
+        body = rows_by_tab[tab][1:]
+        try:
+            check_rows_unmoved(ws, ci['PitchID'] + 1,
+                               {i + 2: (r[ci['PitchID']] if ci['PitchID'] < len(r) else '') for i, r in enumerate(body)},
+                               label=tab)
+        except RowsMoved as moved:
+            print(f'  NOT WRITTEN: {moved}', flush=True)
+            not_written.append(tab)
             continue
         for key in ('xIndVrtBrk', 'xHorzBrk'):
             letter = col_letter(ci[key])
             ws.update(values=new[key], range_name=f'{letter}1:{letter}{n + 1}', value_input_option='USER_ENTERED')
             time.sleep(1.0)
         print(f'  wrote {tab} ({changed} changed cells)', flush=True)
-    print('\nBackfill complete. Owed next: process_data, the Stuff+ retrain, both expected-movement fits.')
+    if not_written:
+        print(f'\nNOT COMPLETE: {len(not_written)} tabs were not written because their rows moved during the run: '
+              f'{", ".join(not_written)}. Run this tool again.')
+    print('\nBackfill complete. Owed next, in this order: scripts/builders/backfill_neutral_metrics.py '
+          '(xVAA and xHAA read the x movement written here), then process_data, the Stuff+ retrain, '
+          'both expected-movement fits.')
 
 
 if __name__ == '__main__':
