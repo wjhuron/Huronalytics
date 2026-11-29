@@ -25,7 +25,8 @@ The direction of a percentile (is a low value good?) is read from the shipped ML
 The pools and CI: the corpus is local and gitignored, so this file is built here and committed, like
 aaa_hitter_quantiles_rs.json. The site fetches it directly; no pipeline run is needed.
 
-    .venv/bin/python scripts/builders/build_aaa_free_agents.py /path/to/2026-27-MLB-Offseason.xlsx [--retag]
+    .venv/bin/python scripts/builders/build_aaa_free_agents.py [/path/to/2026-27-MLB-Offseason.xlsx] [--retag]
+    With no path it uses the last sheet it read (data/_milb2026/offseason_sheet.json).
     --retag reads the MiLB2026 NEW tab again and refreshes the re-tagged grade cache. The ROC and AAA tab grades come from a
     local file; --retag-rocaaa reads those two tabs again too.
     (the sheet as File > Download > Microsoft Excel, or the {tab: rows} JSON the sync tools use)
@@ -76,6 +77,9 @@ RETAG_CACHE = os.path.join(DATA, '_milb2026', 'new_tab_stuff.json')
 # (per Wally 2026-11-29), so --retag reads the NEW tab only. --retag-rocaaa reads them again; that is owed after a Stuff+ or
 # Loc+ change that rewrites the grade columns (a retrain, a design change).
 ROCAAA_GRADES = os.path.join(DATA, '_milb2026', 'rocaaa_tab_grades.json')
+# The last offseason sheet this builder read, kept so a run with no sheet path (a --retag, a pool rebuild) uses the same
+# sheet. Give a path again whenever the sheet changed.
+SHEET_COPY = os.path.join(DATA, '_milb2026', 'offseason_sheet.json')
 PITCHER_LABEL = re.compile(r'^(RH|LH)?(SP|RP|P)$')
 # Leaderboard key -> FanGraphs Triple-A column (the official line), as in build_aaa_hitter_quantiles.py.
 OFFICIAL = {'pa': 'PA', 'avg': 'AVG', 'obp': 'OBP', 'slg': 'SLG', 'ops': 'OPS', 'iso': 'ISO', 'babip': 'BABIP', 'wOBA': 'wOBA',
@@ -250,14 +254,33 @@ def low_is_good(rows, key):
 
 def main():
     args = [a for a in sys.argv[1:] if a not in ('--retag', '--retag-rocaaa')]
-    if len(args) != 1:
+    if len(args) > 1:
         sys.exit(__doc__)
+    # Settle the sheet BEFORE any slow read, so a wrong path stops the run at once.
+    if args:
+        sheet_path = os.path.expanduser(args[0])
+        if not os.path.exists(sheet_path):
+            sys.exit(f'No file at {sheet_path}. Nothing read, nothing written.\n'
+                     'Give the real path of the sheet (Google Sheets: File > Download > Microsoft Excel), or give no path '
+                     f'to use the last sheet this builder read ({os.path.relpath(SHEET_COPY, ROOT)}).')
+    elif os.path.exists(SHEET_COPY):
+        sheet_path = SHEET_COPY
+        print(f'no sheet path given: using the last sheet read, {os.path.relpath(SHEET_COPY, ROOT)} '
+              f'(saved {date.fromtimestamp(os.path.getmtime(SHEET_COPY)).isoformat()})')
+    else:
+        sys.exit(f'No sheet path given and no saved sheet at {os.path.relpath(SHEET_COPY, ROOT)}. '
+                 'Download the sheet (File > Download > Microsoft Excel) and give its path.')
     if '--retag' in sys.argv or '--retag-rocaaa' in sys.argv:
         refresh_retag_cache(read_rocaaa='--retag-rocaaa' in sys.argv)
     for p, fix in ((POOL_P, 'scripts/research/cards/aaa_pitcher_pool.py'), (POOL_H, 'scripts/research/cards/aaa_relative_grades.py')):
         if not os.path.exists(p):
             sys.exit(f'{p} is missing; nothing written. Rebuild it (alone on this machine): .venv/bin/python {fix}')
-    deps, bad = unsigned_departures(read_sheet(args[0]))
+    sheet = read_sheet(sheet_path)
+    if sheet_path != SHEET_COPY:
+        with open(SHEET_COPY + '.tmp', 'w') as f:
+            json.dump(sheet, f)
+        os.replace(SHEET_COPY + '.tmp', SHEET_COPY)
+    deps, bad = unsigned_departures(sheet)
     tx = B.transaction_ids(sorted({d['date'] for d in deps}))
     blocked = set(B.SIGNED) | set(B.RETIRED) | set(B.REMOVED)
     by_id, no_id, n_blocked, n_hand, n_mlb_fa = {}, [], 0, 0, 0

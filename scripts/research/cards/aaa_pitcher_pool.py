@@ -41,11 +41,44 @@ from pipeline.pitcherplus import build_baseline, score_row  # noqa: E402
 from pipeline.utils import WHIFF_DESCRIPTIONS, is_no_pitch, safe_float  # noqa: E402
 
 OUT = os.path.join(ROOT, 'data', '_milb2026')
+import stuff_plus.train_stuff as _TS0  # noqa: E402
+_BASE_HEIGHTS = _TS0.load_heights()      # the shipped name map, read once before any batch replaces it
+HEIGHT_LOG = []
 N_BATCH = 4
 SEASON = 2026
 AAA_SPORT_ID = 11
 PT_RATE_KEYS = ('cswPct', 'izPct', 'swStrPct', 'chasePct', 'gbPct', 'strikePct', 'izWhiffPct')
 PITCHER_KEEP = tuple(P._SCRATCH_POOL_STATS) + ('pa', 'count', 'nBip', 'runValue', 'rv100', 'kbbPct')
+
+
+# Pitcher height for Stuff+ (2026-11-29). train_stuff maps height by pitcher NAME from data/pitcher_heights.json, which CI
+# builds from the MLB, ROC / AAA and scratch tabs. A Triple-A pitcher who never appears on one of those tabs has no name
+# there and was graded at the league mean: 336 of 1,268 pool pitchers, their true heights 2.45 in SD around it, and 6 more
+# took a namesake's height. The pool now reads each pitcher's height BY ID (MLB Stats API /people, cached below) and hands
+# train_stuff a name map for the batch, so every pitcher is graded on his own stature.
+HEIGHTS_BY_ID = os.path.join(OUT, 'pitcher_heights_by_id.json')
+
+
+def heights_by_id(ids):
+    """{mlbId (str): inches}. Reads the cache, fetches any id it lacks from the MLB Stats API, and rewrites the cache."""
+    import re
+    got = {}
+    if os.path.exists(HEIGHTS_BY_ID):
+        with open(HEIGHTS_BY_ID) as f:
+            got = {k: v for k, v in json.load(f)['heights'].items() if v is not None}
+    need = sorted(str(i) for i in ids if str(i) not in got)
+    for i in range(0, len(need), 150):
+        url = 'https://statsapi.mlb.com/api/v1/people?personIds=' + ','.join(need[i:i + 150])
+        with urllib.request.urlopen(url, timeout=120) as r:
+            for p in json.load(r).get('people', []):
+                m = re.match(r"(\d+)'\s*(\d+)", p.get('height') or '')
+                if m:
+                    got[str(p['id'])] = int(m.group(1)) * 12 + int(m.group(2))
+    if need:
+        with open(HEIGHTS_BY_ID + '.tmp', 'w') as f:
+            json.dump({'source': 'MLB Stats API /people, by id', 'heights': got}, f)
+        os.replace(HEIGHTS_BY_ID + '.tmp', HEIGHTS_BY_ID)
+    return got
 
 
 def split_batches(limit=None):
@@ -165,6 +198,24 @@ def score_batch(path, ibb):
         rows.sort(key=lambda r: (r['Game Date'], r['PitchID']))
         norm[mid] = [P._normalize_scratch_pitch(r) for r in mc.as_sheet_rows(rows) if not is_no_pitch(r)]
     del by
+    # Height by id for this batch, handed to train_stuff as a name map (it keys on the pitcher name).
+    import stuff_plus.train_stuff as TS
+    hid = heights_by_id(norm)
+    base_h = dict(_BASE_HEIGHTS) if _BASE_HEIGHTS is not None else {}
+    batch_h, clash, none = {}, [], []
+    for mid, pitches in norm.items():
+        if not pitches:
+            continue
+        nm, h = pitches[-1].get('Pitcher'), hid.get(str(mid))
+        if h is None:
+            none.append(nm)
+            continue
+        if nm in batch_h and batch_h[nm] != h:
+            clash.append(nm)                    # two pitchers of one name in a batch: the later id's height stands
+        batch_h[nm] = float(h)
+    TS._HEIGHTS = {**base_h, **batch_h}
+    HEIGHT_LOG.append((len(batch_h), sum(1 for n in batch_h if n not in base_h),
+                       sum(1 for n, h in batch_h.items() if n in base_h and abs(base_h[n] - h) > 0.01), clash, none))
     ctx = P._build_scratch_league_context(norm, stuff_k_shrink=P.K_SHRINK_DAILY, keep_cont=True)
     ctx['ibb_by_pitcher'] = {m: ibb.get(m, 0) for m in norm}
     ctx['xrv_estimate'] = False
@@ -240,6 +291,10 @@ def main():
     for i, path in enumerate(paths):
         got.update(score_batch(path, ibb))
         print(f'batch {i + 1}/{N_BATCH}: {len(got)} pitchers ({time.time() - t0:.0f}s)', flush=True)
+    print('heights by id: ' + f'{sum(x[0] for x in HEIGHT_LOG)} pitchers graded on their own height; '
+          f'{sum(x[1] for x in HEIGHT_LOG)} had no name in data/pitcher_heights.json (league mean before), '
+          f'{sum(x[2] for x in HEIGHT_LOG)} had another height under their name; '
+          f'same name twice in a batch: {[n for x in HEIGHT_LOG for n in x[3]]}; no height from the API: {[n for x in HEIGHT_LOG for n in x[4]]}', flush=True)
     if len(got) < (30 if args.limit else 500):
         sys.exit(f'Only {len(got)} AAA pitchers scored. Not writing the pool.')
 
