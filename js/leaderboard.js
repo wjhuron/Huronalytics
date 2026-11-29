@@ -366,7 +366,10 @@ const COLUMNS = {
     .concat(anyPicks(PT, 'fa_aaa_skills', ['stuffScore', 'locPlus', 'pitcherPlus']).map(function (c) { delete c.sectionStart; return c; }));
   COLUMNS.faAAAHitters = COLUMNS.hitterStats.filter(function (c) { return HINFO[c.key] && c.key !== 'stands'; })
     .concat([age, aaaPos, club])
-    .concat(anyPicks(HTABS, 'fa_aaa', ['g', 'pa', 'wRCplus', 'avg', 'obp', 'slg', 'hr', 'sb', 'bbPct', 'kPct']))
+    .concat(anyPicks(HTABS, 'fa_aaa', ['g', 'pa', 'wRCplus', 'xWRCplus', 'avg', 'obp', 'slg', 'hr', 'sb', 'bbPct', 'kPct']).map(function (c) {
+      // xwRC+ here is on the Triple-A scale (the AAA card's method), not the MLB formula of the hitter tabs.
+      return c.key !== 'xWRCplus' ? c : Object.assign({}, c, { desc: 'wRC+ from expected wOBA, on the Triple-A scale: 100 is the Triple-A average. It is 100 plus the Triple-A wRC+ per point of wOBA times his xwOBA against the Triple-A mean, so it ranks exactly as xwOBA does. The MLB formula reads a Triple-A line about 17 points high and is not used here.' });
+    }))
     .concat(anyPicks(HTABS, 'fa_aaa_skills', ['wOBA', 'xwOBA', 'xSLG', 'ev95', 'hardHitPct', 'barrelPct', 'chasePct', 'whiffPct',
                                               'izContactPct', 'bbPlus', 'sdPlus', 'ctPlus', 'processPlus', 'batSpeed']));
 })();

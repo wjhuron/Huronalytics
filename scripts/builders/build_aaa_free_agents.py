@@ -158,6 +158,21 @@ def main():
         fg = json.load(f)
     with open(QUANT_H) as f:
         quant_h = json.load(f)['quantiles']
+    # xwRC+ on the Triple-A scale, the AAA card's method (cards/milb_corpus.py apply_aaa_ruler): FanGraphs' own
+    # wRC+-per-wOBA slope at the level (100+ PA, PA weighted) times his xwOBA against the level's PA-weighted mean
+    # xwOBA, so Triple-A averages 100. The MLB formula reads a Triple-A line about 17 points high (CLAUDE.md).
+    # The xwOBA is the hitter pool's, the one this file shows, so the column ranks exactly as the xwOBA beside it (the card
+    # reads the raw corpus pool, a few points apart for some hitters).
+    xw_pool = {m: v['xwOBA'] for m, v in pool_h.items() if v.get('xwOBA') is not None}
+    fg_lines = [v['line'] for v in fg.values() if v.get('line')]
+    fit = [l for l in fg_lines if l.get('PA', 0) >= 100 and l.get('wOBA') is not None and l.get('wRC+') is not None]
+    xw_slope = float(np.polyfit([l['wOBA'] for l in fit], [l['wRC+'] for l in fit], 1, w=np.sqrt([l['PA'] for l in fit]))[0])
+    pa_of = {k: v['line']['PA'] for k, v in fg.items() if v.get('line') and v['line'].get('PA')}
+    both = [(v, pa_of[m]) for m, v in xw_pool.items() if m in pa_of]
+    xw_lg = sum(v * n for v, n in both) / sum(n for _v, n in both)
+    chk = sum((100 + xw_slope * (v - xw_lg)) * n for v, n in both) / sum(n for _v, n in both)
+    print(f'xwRC+ on the Triple-A scale: slope {xw_slope:.1f} wRC+ per point of wOBA x 1000 / 1000, Triple-A xwOBA {xw_lg:.4f}, '
+          f'{len(fit)} hitters in the slope fit; PA-weighted mean of the result {chk:.1f} (must be 100)')
     mlb_p = json.load(open(os.path.join(DATA, 'pitcher_leaderboard_rs.json')))
     mlb_h = json.load(open(os.path.join(DATA, 'hitter_leaderboard_rs.json')))
     mlb_p = mlb_p['data'] if isinstance(mlb_p, dict) else mlb_p
@@ -228,12 +243,16 @@ def main():
             for k, col in OFFICIAL.items():
                 row[k] = official.get(col) if official else s.get(k)
             row['officialLine'] = 'FanGraphs' if official else 'corpus'
+            xw_raw = row.get('xwOBA')
+            row['xWRCplus'] = 100 + xw_slope * (xw_raw - xw_lg) if xw_raw is not None else None
             for k in H_KEYS + list(OFFICIAL):
                 v = row.get(k)
                 if v is None or k not in quant_h or k in ('pa',):
                     continue
                 p = rank_in_quantiles(quant_h[k], v)
                 row[k + '_pctl'] = 100 - p if k in HITTER_INVERT_PCTL else p
+            if row.get('xWRCplus') is not None and row.get('xwOBA_pctl') is not None:
+                row['xWRCplus_pctl'] = row['xwOBA_pctl']      # it ranks exactly as xwOBA does
             hitters.append(row)
     floor_pctls(pitchers)
     floor_pctls(hitters)
