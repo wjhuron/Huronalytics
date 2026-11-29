@@ -74,6 +74,29 @@ const DataStore = {
     });
     return this._splitsPromise;
   },
+  // AAA Free Agents tabs: data/aaa_free_agents.json, built locally from the
+  // offseason sheet and the Triple-A pools (scripts/builders/build_aaa_free_agents.py)
+  // and committed by hand, so it also loads with no-cache. Rows are final:
+  // values and Triple-A percentiles come from the builder, nothing is
+  // re-aggregated here. `_noPage` stops the name link (no player page data).
+  aaaFreeAgents: null,
+  _aaaFaPromise: null,
+  loadAaaFreeAgents: function () {
+    var self = this;
+    if (this._aaaFaPromise) return this._aaaFaPromise;
+    this._aaaFaPromise = fetch('data/aaa_free_agents.json', { cache: 'no-cache' }).then(function (resp) {
+      if (!resp.ok) throw new Error('AAA free-agent file fetch failed: HTTP ' + resp.status);
+      return resp.json();
+    }).then(function (d) {
+      ['pitchers', 'hitters'].forEach(function (k) { (d[k] || []).forEach(function (r) { r._noPage = true; }); });
+      self.aaaFreeAgents = d;
+      return d;
+    }).catch(function (e) {
+      self._aaaFaPromise = null;
+      throw e;
+    });
+    return this._aaaFaPromise;
+  },
   _faPromise: null,
   loadFreeAgents: function () {
     var self = this;

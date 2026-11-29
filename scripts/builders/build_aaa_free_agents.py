@@ -1,0 +1,238 @@
+"""Build data/aaa_free_agents.json, the rows behind the site's AAA Free Agents tabs (2026-11-29, per Wally).
+
+Who: every player in the three departure columns of the "2026/27 MLB Offseason" sheet (Elected MLB FA/Non-tendered,
+Elected MiLB FA, Released) with NO New Team next to him, who has 2026 Triple-A Statcast data. A player with MLB time is
+kept too: the MLB Free Agents tabs show his MLB numbers, these tabs his Triple-A numbers. `team` on a row is the MLB
+organization he left (the sheet tab), so the site's Team filter works; `aaaClub` is the Triple-A club he played for last. No projection columns (the
+Triple-A bridge is weak, per Wally 2026-10-02).
+
+Matching is by ID, never by name against a leaderboard: each sheet row is looked up in the MLB transactions API on its
+own date (build_free_agents.transaction_ids). A row with no id is printed and left out. The hand decisions of
+build_free_agents.py (SIGNED, RETIRED, REMOVED) are honoured, so a player taken off the MLB list stays off this one.
+
+Numbers: the Triple-A pools the cards read (data/_milb2026/pitcher_pool_AAA.json, hitter_pool_AAA.json: the full 2026
+Triple-A regular season, every club). A hitter's official line (PA, AVG/OBP/SLG, HR, SB, BB%, K%, wOBA, wRC+) is
+FanGraphs' Triple-A line, as on a ROC row. Games, starts and innings are the official Triple-A line (data/_proj).
+Percentiles are against ALL of Triple-A, the cards' ruler:
+  hitters   data/aaa_hitter_quantiles_rs.json, the table ROC rows rank against (rank_in_quantiles)
+  pitchers  the Triple-A pitchers inside Savant's line (1.25 batters faced per team game; cards.pitcher.aaa_qualified)
+  Stuff+, Loc+ and fastball velocity are pitch metrics: they show on the MLB scale and rank against the MLB pool, read
+  from the shipped MLB rows (value -> stored percentile), the rule of the AAA cards (AAA_MLB_RULED).
+The direction of a percentile (is a low value good?) is read from the shipped MLB rows, not listed here a second time.
+
+The pools and CI: the corpus is local and gitignored, so this file is built here and committed, like
+aaa_hitter_quantiles_rs.json. The site fetches it directly; no pipeline run is needed.
+
+    .venv/bin/python scripts/builders/build_aaa_free_agents.py /path/to/2026-27-MLB-Offseason.xlsx
+    (the sheet as File > Download > Microsoft Excel, or the {tab: rows} JSON the sync tools use)
+"""
+import json
+import os
+import re
+import sys
+from datetime import date
+
+import numpy as np
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, ROOT)
+from pipeline.compute import HITTER_INVERT_PCTL, floor_pctls, rank_in_quantiles  # noqa: E402
+from pipeline.utils import PCTL_BF_PER_GAME_MLB  # noqa: E402
+from scripts.builders import build_free_agents as B  # noqa: E402
+
+DATA = os.path.join(ROOT, 'data')
+OUT = os.path.join(DATA, 'aaa_free_agents.json')
+POOL_P = os.path.join(DATA, '_milb2026', 'pitcher_pool_AAA.json')
+POOL_H = os.path.join(DATA, '_milb2026', 'hitter_pool_AAA.json')
+FG_H = os.path.join(DATA, '_milb2026', 'fg_hitters_level1.json')
+QUANT_H = os.path.join(DATA, 'aaa_hitter_quantiles_rs.json')
+SEASON = B.BASE_SEASON
+DEP_COLS = {1: 'elected MLB FA', 3: 'elected MiLB FA', 5: 'released'}
+ENTRY = re.compile(r'^(?:(\d{1,2})/(\d{1,2}):\s*)?(\S+)\s+(.*?)(\*)?\s*(?:\(([^()]*)\))?\s*$')
+PITCHER_LABEL = re.compile(r'^(RH|LH)?(SP|RP|P)$')
+# Leaderboard key -> FanGraphs Triple-A column (the official line), as in build_aaa_hitter_quantiles.py.
+OFFICIAL = {'pa': 'PA', 'avg': 'AVG', 'obp': 'OBP', 'slg': 'SLG', 'ops': 'OPS', 'iso': 'ISO', 'babip': 'BABIP', 'wOBA': 'wOBA',
+            'hr': 'HR', 'sb': 'SB', 'bbPct': 'BB%', 'kPct': 'K%', 'wRCplus': 'wRC+'}
+# Pitch metrics keep the MLB scale and the MLB pool (cards.pitcher.AAA_MLB_RULED): row key -> pool key holding the MLB-scale value.
+MLB_RULED = {'stuffScore': 'stuffScoreMLB', 'locPlus': 'locPlusMLB', 'fbVelo': 'fbVelo'}
+P_KEYS = ['tbf', 'era', 'hdERA', 'kPct', 'bbPct', 'kbbPct', 'swStrPct', 'chasePct', 'izWhiffPct', 'xwOBA', 'xwOBAcon', 'hardHitPct',
+          'barrelPctAgainst', 'gbPct', 'babip', 'fbVelo', 'extension', 'pitcherPlus', 'xRv100']
+H_KEYS = ['xwOBA', 'xwOBAcon', 'xBA', 'xSLG', 'ev95', 'maxEV', 'hardHitPct', 'barrelPct', 'gbPct', 'chasePct', 'whiffPct', 'contactPct',
+          'izContactPct', 'swingPct', 'batSpeed', 'processPlus', 'bbPlus', 'sdPlus', 'ctPlus']
+
+
+def read_sheet(path):
+    if path.lower().endswith('.json'):
+        with open(path) as f:
+            return json.load(f)
+    import openpyxl
+    wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
+    return {ws.title: [[('' if c is None else str(c)) for c in r] for r in ws.iter_rows(values_only=True)]
+            for ws in wb.worksheets if ws.title != 'Claude Cache'}
+
+
+def unsigned_departures(sheet):
+    """Sheet rows in a departure column with no New Team. Returns (rows, cells that could not be read)."""
+    out, bad = [], []
+    for tab, rows in sheet.items():
+        for r in rows[2:]:
+            r = r + [''] * (12 - len(r))
+            for c, kind in DEP_COLS.items():
+                cell = r[c].strip()
+                if not cell or r[c + 1].strip():
+                    continue                              # empty, or signed / retired (a New Team cell)
+                m = ENTRY.match(cell)
+                if not m or not m.group(1):
+                    bad.append((tab, kind, cell))         # no date: the transactions API cannot give an id
+                    continue
+                mo, da, pos, name, _star, paren = m.groups()
+                out.append({'tab': tab, 'kind': kind, 'date': f'{SEASON}-{int(mo):02d}-{int(da):02d}', 'pos': pos,
+                            'name': name.strip(), 'level': (paren or '').strip(), 'raw': cell})
+    return out, bad
+
+
+def mlb_ruler(rows, key):
+    """(sorted values, their stored percentiles) from the shipped MLB rows: the MLB pool's own ruler for a pitch metric."""
+    pairs = sorted((r[key], r[key + '_pctl']) for r in rows
+                   if r.get(key) is not None and r.get(key + '_pctl') is not None and r.get('team') not in ('ROC', 'AAA'))
+    return np.array([p[0] for p in pairs], float), np.array([p[1] for p in pairs], float)
+
+
+def low_is_good(rows, key):
+    """Direction of a stored percentile, read from the shipped MLB rows (None when the stat has no shipped rank)."""
+    v = [(r[key], r[key + '_pctl']) for r in rows if r.get(key) is not None and r.get(key + '_pctl') is not None
+         and r.get('team') not in ('ROC', 'AAA')]
+    if len(v) < 50:
+        return None
+    return bool(np.corrcoef([a for a, _ in v], [b for _, b in v])[0, 1] < 0)
+
+
+def main():
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
+    for p, fix in ((POOL_P, 'scripts/research/cards/aaa_pitcher_pool.py'), (POOL_H, 'scripts/research/cards/aaa_relative_grades.py')):
+        if not os.path.exists(p):
+            sys.exit(f'{p} is missing; nothing written. Rebuild it (alone on this machine): .venv/bin/python {fix}')
+    deps, bad = unsigned_departures(read_sheet(sys.argv[1]))
+    tx = B.transaction_ids(sorted({d['date'] for d in deps}))
+    blocked = set(B.SIGNED) | set(B.RETIRED) | set(B.REMOVED)
+    by_id, no_id, n_blocked = {}, [], 0
+    for d in deps:
+        ids = tx.get((d['date'], B.norm_name(d['name'])))
+        if not ids or len(ids) != 1:
+            no_id.append(d)
+            continue
+        mid = next(iter(ids))
+        if mid in blocked:
+            n_blocked += 1
+            continue
+        by_id.setdefault(mid, d)
+    print(f'sheet: {len(deps)} unsigned departures, {len(by_id)} players with an id, {len(no_id)} with no id, '
+          f'{n_blocked} held out by SIGNED / RETIRED / REMOVED, {len(bad)} undated cells not read')
+
+    with open(POOL_P) as f:
+        pool_p = json.load(f)
+    with open(POOL_H) as f:
+        pool_h = json.load(f)
+    with open(FG_H) as f:
+        fg = json.load(f)
+    with open(QUANT_H) as f:
+        quant_h = json.load(f)['quantiles']
+    mlb_p = json.load(open(os.path.join(DATA, 'pitcher_leaderboard_rs.json')))
+    mlb_h = json.load(open(os.path.join(DATA, 'hitter_leaderboard_rs.json')))
+    mlb_p = mlb_p['data'] if isinstance(mlb_p, dict) else mlb_p
+    mlb_h = mlb_h['data'] if isinstance(mlb_h, dict) else mlb_h
+    births = dict(B.birth_dates())
+    lines = {}
+    for kind in ('pitching', 'hitting'):
+        with open(os.path.join(DATA, '_proj', f'aaa_lines_{kind}_{SEASON}.json')) as f:
+            lines[kind] = {r['id']: r for r in json.load(f)}
+        for r in lines[kind].values():
+            if r.get('birth'):
+                births.setdefault(r['id'], r['birth'])
+
+    # ---- the Triple-A rulers
+    tg = pool_p['meta']['teamGames']
+    qual = [r for r in pool_p['pitchers'].values() if tg.get(r['club']) and (r.get('tbf') or 0) >= PCTL_BF_PER_GAME_MLB * tg[r['club']]]
+    quant_p = {}
+    for k in P_KEYS:
+        v = [r[k] for r in qual if r.get(k) is not None]
+        if len(v) >= 50:
+            quant_p[k] = [float(x) for x in np.percentile(v, np.arange(101))]
+    rulers = {k: mlb_ruler(mlb_p, k) for k in MLB_RULED}
+    inv_p = {k: low_is_good(mlb_p, k) for k in P_KEYS + list(MLB_RULED)}
+    inv_p['hdERA'] = True if inv_p.get('hdERA') is None else inv_p['hdERA']
+    print(f'Triple-A pitcher ruler: {len(qual)} of {len(pool_p["pitchers"])} pitchers clear {PCTL_BF_PER_GAME_MLB} BF per team game; '
+          f'low is good for {sorted(k for k, v in inv_p.items() if v)}; no shipped rank, so no colour: {sorted(k for k, v in inv_p.items() if v is None)}')
+
+    def base(mid, d):
+        b = births.get(mid)
+        return {'mlbId': mid, 'team': d['tab'], 'faAge': B.baseball_age(b, SEASON + 1) if b else None, 'sheetPos': d['pos'],
+                'sheetLevel': d['level'] or None, 'faStatus': d['kind']}
+
+    pitchers, hitters = [], []
+    for mid, d in by_id.items():
+        is_p = bool(PITCHER_LABEL.match(d['pos']))
+        if is_p and str(mid) in pool_p['pitchers']:
+            s = pool_p['pitchers'][str(mid)]
+            row = base(mid, d)
+            row.update(pitcher=s['name'], aaaClub=s['club'], throws=s.get('throws'), count=s.get('count'),
+                       faRole='SP' if d['pos'].endswith('SP') else ('RP' if d['pos'].endswith('RP') else None))
+            ln = lines['pitching'].get(mid) or {}
+            row.update(g=ln.get('gamesPitched') if ln else None, gs=ln.get('gamesStarted') if ln else None,
+                       ip=str(ln['inningsPitched']) if ln.get('inningsPitched') not in (None, '') else None)   # '35.0', as the MLB rows store it
+            for k in P_KEYS:
+                row[k] = s.get(k)
+            for k, src in MLB_RULED.items():
+                row[k] = s.get(src)
+            for k in P_KEYS + list(MLB_RULED):
+                v = row.get(k)
+                if v is None or inv_p.get(k) is None:
+                    continue
+                if k in MLB_RULED:
+                    xs, ps = rulers[k]
+                    row[k + '_pctl'] = int(np.floor(np.interp(v, xs, ps) + 0.5))       # already in the shipped direction
+                elif k in quant_p:
+                    p = rank_in_quantiles(quant_p[k], v)
+                    row[k + '_pctl'] = 100 - p if inv_p[k] else p
+            pitchers.append(row)
+        elif not is_p and str(mid) in pool_h:
+            s = pool_h[str(mid)]
+            row = base(mid, d)
+            ln = lines['hitting'].get(mid) or {}
+            row.update(hitter=s['name'], aaaClub=s['club'], position=d['pos'], g=ln.get('gamesPlayed') if ln else None,
+                       nSwings=s.get('nSwings'))
+            for k in H_KEYS:
+                row[k] = s.get(k)
+            official = (fg.get(str(mid)) or {}).get('line')
+            for k, col in OFFICIAL.items():
+                row[k] = official.get(col) if official else s.get(k)
+            row['officialLine'] = 'FanGraphs' if official else 'corpus'
+            for k in H_KEYS + list(OFFICIAL):
+                v = row.get(k)
+                if v is None or k not in quant_h or k in ('pa',):
+                    continue
+                p = rank_in_quantiles(quant_h[k], v)
+                row[k + '_pctl'] = 100 - p if k in HITTER_INVERT_PCTL else p
+            hitters.append(row)
+    floor_pctls(pitchers)
+    floor_pctls(hitters)
+    if len(pitchers) < 50 or len(hitters) < 50:
+        sys.exit(f'Only {len(pitchers)} pitchers and {len(hitters)} hitters matched; the sheet or the pools are short. Nothing written.')
+    out = {'generatedAt': date.today().isoformat(), 'season': SEASON, 'ageSeason': SEASON + 1,
+           'poolBuilt': pool_p['meta']['built'], 'pitchers': sorted(pitchers, key=lambda r: r['mlbId']),
+           'hitters': sorted(hitters, key=lambda r: r['mlbId'])}
+    with open(OUT + '.tmp', 'w') as f:
+        json.dump(out, f, separators=(',', ':'), ensure_ascii=False)
+    os.replace(OUT + '.tmp', OUT)
+    n_fg = sum(r['officialLine'] == 'FanGraphs' for r in hitters)
+    print(f'wrote {os.path.relpath(OUT, ROOT)}: {len(pitchers)} pitchers, {len(hitters)} hitters '
+          f'({n_fg} hitters on the FanGraphs Triple-A line, {len(hitters) - n_fg} on the corpus line; {os.path.getsize(OUT) // 1024} KB)')
+    for d in no_id:
+        print(f'   NO ID, left out: {d["tab"]} {d["kind"]} "{d["raw"]}"')
+    if bad:
+        print(f'   {len(bad)} undated cells have no id and were not read (most are DSL or complex-league releases).')
+
+
+if __name__ == '__main__':
+    main()

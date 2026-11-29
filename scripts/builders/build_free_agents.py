@@ -38,7 +38,7 @@ To take players off the list by hand (a name as the list spells it, or an MLB id
     python3 scripts/builders/build_free_agents.py --remove "Alex Vesia" 643289 --push
 
 It adds each player to REMOVED in this file, rebuilds the JSON from the hand decisions, and with --push commits the two files and
-pushes. The site reads the JSON directly, so the change is live at the push; no pipeline run is needed, unless the player is in ROLE_SP.
+pushes. A player on the AAA Free Agents tabs (data/aaa_free_agents.json) is found and removed the same way. The site reads the JSON directly, so the change is live at the push; no pipeline run is needed, unless the player is in ROLE_SP.
 """
 import argparse
 import glob
@@ -58,6 +58,7 @@ from pipeline.utils import AAA_TEAMS  # noqa: E402
 
 DATA = os.path.join(ROOT, 'data')
 OUT = os.path.join(DATA, 'free_agents.json')
+AAA_OUT = os.path.join(DATA, 'aaa_free_agents.json')     # scripts/builders/build_aaa_free_agents.py
 DOWNLOADS = os.path.expanduser('~/Downloads')
 
 FG_EXCLUDE = {'NOT_HAPPENING', 'PROBABLY_NOT_FA'}
@@ -603,9 +604,17 @@ def resolve_on_list(token, players):
 
 
 def remove_players(tokens, note, push):
-    """Add players to REMOVED in this source file, rebuild the JSON, and with push commit and push the two files."""
+    """Add players to REMOVED in this source file, rebuild the JSON, drop them from the AAA list, and with push commit and push the files."""
     with open(OUT) as f:
         players = {e['mlbId']: e for e in json.load(f)['players']}
+    # The AAA Free Agents tabs (data/aaa_free_agents.json, build_aaa_free_agents.py) hold players who are not on the MLB list;
+    # a removal covers both files, so one command takes a player off every Free Agents tab.
+    aaa = None
+    if os.path.exists(AAA_OUT):
+        with open(AAA_OUT) as f:
+            aaa = json.load(f)
+        for r in aaa['pitchers'] + aaa['hitters']:
+            players.setdefault(r['mlbId'], {'mlbId': r['mlbId'], 'name': r.get('pitcher') or r.get('hitter')})
     picked = []
     for t in tokens:
         e = resolve_on_list(t.strip(), players)
@@ -631,12 +640,22 @@ def remove_players(tokens, note, push):
         f.write(new_src)
     os.replace(tmp_path, src_path)
     overrides_only()
+    gone = {e['mlbId'] for e in picked}
+    if aaa is not None:
+        n0 = len(aaa['pitchers']) + len(aaa['hitters'])
+        for k in ('pitchers', 'hitters'):
+            aaa[k] = [r for r in aaa[k] if r['mlbId'] not in gone]
+        fd, tmp_aaa = tempfile.mkstemp(dir=DATA, suffix='.json')
+        with os.fdopen(fd, 'w') as f:
+            json.dump(aaa, f, separators=(',', ':'), ensure_ascii=False)
+        os.replace(tmp_aaa, AAA_OUT)
+        print(f'AAA list: {n0 - len(aaa["pitchers"]) - len(aaa["hitters"])} rows removed, {len(aaa["pitchers"])} pitchers and {len(aaa["hitters"])} hitters left')
     for e in picked:
         if e['mlbId'] in ROLE_SP:
             print(f'NOTE: {e["name"]} is in ROLE_SP, so his hpWAR stays a starter\'s. To end that, delete him from ROLE_SP, '
                   f'then run scripts/builders/build_hpwar.py and the workflow.')
     names = ', '.join(e['name'] for e in picked)
-    rel = [os.path.relpath(src_path, ROOT), os.path.relpath(OUT, ROOT)]
+    rel = [os.path.relpath(src_path, ROOT), os.path.relpath(OUT, ROOT)] + ([os.path.relpath(AAA_OUT, ROOT)] if aaa is not None else [])
     msg = f'Free agents: remove {names} per Wally'
     if not push:
         print('Not pushed. To publish:\n    git commit -m ' + repr(msg) + ' -- ' + ' '.join(rel) + '\n    git push')

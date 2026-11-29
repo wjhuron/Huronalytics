@@ -16,9 +16,13 @@
     // as pitcher / hitter tabs (isPitcherTab / isHitterTab); only the nav
     // section differs, via FA_TABS. Columns: leaderboard.js COLUMNS.faPitchers
     // / faHitters.
-    faPitchers: 'pitchers', faHitters: 'hitters'
+    faPitchers: 'pitchers', faHitters: 'hitters',
+    // AAA Free Agents (2026-11-29): rows come final from data/aaa_free_agents.json
+    // (AAA_FA_TABS below); they sit in the Free Agents nav section too.
+    faAAAPitchers: 'pitchers', faAAAHitters: 'hitters'
   };
-  const FA_TABS = { faPitchers: true, faHitters: true };
+  const FA_TABS = { faPitchers: true, faHitters: true, faAAAPitchers: true, faAAAHitters: true };
+  const AAA_FA_TABS = { faAAAPitchers: 'pitchers', faAAAHitters: 'hitters' };
 
   const TAB_DATA = {
     pitcherStats: 'pitcher', pitchMetrics: 'pitch',
@@ -26,7 +30,8 @@
     hitterStats: 'hitter', hitterBattedBall: 'hitter',
     hitterSwingDecisions: 'hitter', hitterBatTracking: 'hitter',
     hitterPitch: 'hitterPitch',
-    faPitchers: 'pitcher', faHitters: 'hitter'
+    faPitchers: 'pitcher', faHitters: 'hitter',
+    faAAAPitchers: 'pitcher', faAAAHitters: 'hitter'
   };
 
   const TAB_ROUTE = {
@@ -35,7 +40,8 @@
     hitterStats: 'hitters/stats', hitterBattedBall: 'hitters/batted-ball',
     hitterSwingDecisions: 'hitters/plate-discipline', hitterBatTracking: 'hitters/bat-tracking',
     hitterPitch: 'hitters/pitch-type',
-    faPitchers: 'free-agents/pitchers', faHitters: 'free-agents/hitters'
+    faPitchers: 'free-agents/pitchers', faHitters: 'free-agents/hitters',
+    faAAAPitchers: 'free-agents/aaa-pitchers', faAAAHitters: 'free-agents/aaa-hitters'
   };
 
   const ROUTE_TAB = {};
@@ -69,7 +75,10 @@
     hitterBatTracking:     { key: 'batSpeed',   dir: 'desc' },
     hitterPitch:           { key: 'xRv100',     dir: 'desc' },
     faPitchers:            { key: 'hpWARtot',   dir: 'desc' },
-    faHitters:             { key: 'hpWARtot',   dir: 'desc' }
+    faHitters:             { key: 'hpWARtot',   dir: 'desc' },
+    // The Statcast grades lead: that is why these tabs are Triple-A only.
+    faAAAPitchers:         { key: 'stuffScore', dir: 'desc' },
+    faAAAHitters:          { key: 'xwOBA',      dir: 'desc' }
   };
 
   function defaultSortFor(tab) {
@@ -462,7 +471,7 @@
 
     const isPitcherTab = currentTab === 'pitcherStats' || currentTab === 'pitchMetrics' ||
                        currentTab === 'pitcherBattedBall' || currentTab === 'pitcherSwingDecisions' ||
-                       currentTab === 'faPitchers';
+                       currentTab === 'faPitchers' || currentTab === 'faAAAPitchers';
     document.getElementById('role-filter-group').style.display = isPitcherTab ? '' : 'none';
 
     // Hide Min Pitches on pitcherStats (uses Min IP / Min TBF instead)
@@ -544,6 +553,14 @@
     }
 
     applyViewModeUI();
+    // AAA Free Agents rows are final (no split data, no min swings count beyond the row's own).
+    const vsHandGroup = vsHandSelect.closest('.filter-group');
+    if (vsHandGroup) vsHandGroup.style.display = AAA_FA_TABS[currentTab] ? 'none' : '';
+    if (AAA_FA_TABS[currentTab]) vsHandSelect.value = 'all';
+    // The Triple-A hitter rows carry no batting side, so the Bats filter has nothing to read there.
+    const throwsGroup = throwsSelect.closest('.filter-group');
+    if (throwsGroup) throwsGroup.style.display = currentTab === 'faAAAHitters' ? 'none' : '';
+    if (currentTab === 'faAAAHitters') throwsSelect.value = 'all';
 
     refresh();
     scrollTableToTop();
@@ -1053,6 +1070,51 @@
     });
   }
 
+  // AAA Free Agents tabs: final rows from data/aaa_free_agents.json. Only the simple filters apply (team = the MLB
+  // organization he left, throws, role, search, min pitches or PA, min swings); nothing is re-aggregated.
+  function refreshAaaFreeAgents(filters) {
+    if (!DataStore.aaaFreeAgents) {
+      DataStore.loadAaaFreeAgents().then(function () { refresh(); }, function (e) {
+        console.error(e);
+        Leaderboard.render([], activeColumns(), { teamFilter: filters.team, noLeagueAvg: true });
+      });
+      return;
+    }
+    const pit = AAA_FA_TABS[currentTab] === 'pitchers';
+    const q = (filters.search || '').toLowerCase();
+    const plain = function (t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); };
+    const qp = plain(q);
+    let data = (DataStore.aaaFreeAgents[pit ? 'pitchers' : 'hitters'] || []).filter(function (r) {
+      if (filters.team && filters.team !== 'all' && r.team !== filters.team) return false;
+      if (pit && filters.throws && filters.throws !== 'all' && r.throws !== filters.throws) return false;
+      if (pit && filters.role && filters.role !== 'all' && r.faRole !== filters.role) return false;
+      if (qp && plain(pit ? r.pitcher : r.hitter).indexOf(qp) === -1) return false;
+      if ((filters.minCount || 0) > 1 && ((pit ? r.count : r.pa) || 0) < filters.minCount) return false;
+      if (!pit && (filters.minSwings || 0) > 1 && (r.nSwings || 0) < filters.minSwings) return false;
+      return true;
+    });
+    const columns = activeColumns();
+    data = applyRangeFilters(data, columns);
+    if (!Leaderboard.currentSort.key) Leaderboard.currentSort = defaultSortFor(currentTab);
+    const sortKey = Leaderboard.currentSort.key;
+    const col = columns.filter(function (c) { return c.key === sortKey; })[0];
+    if (col && col.sortType) {
+      const sk = col.sortKey || col.key;
+      const dir = Leaderboard.currentSort.dir === 'asc' ? 1 : -1;
+      data.sort(function (a, b) {
+        const va = a[sk], vb = b[sk];
+        if (va === null || va === undefined) { return vb === null || vb === undefined ? 0 : 1; }
+        if (vb === null || vb === undefined) return -1;
+        if (col.sortType === 'string') return dir * String(va).localeCompare(String(vb));
+        return dir * (va - vb);
+      });
+    }
+    allData = data;
+    Leaderboard.render(data, columns, { teamFilter: filters.team, throws: filters.throws, role: filters.role,
+                                        viewMode: 'player', colorAll: true, noLeagueAvg: true });
+    saveURLState();
+  }
+
   function refresh() {
     // Team by Month draws its own table; a background-data refresh here would
     // re-render the hidden leaderboard and show its pagination bar under it.
@@ -1060,6 +1122,7 @@
     // section still redraws the leaderboard.
     if (currentSection === 'teammonths') return;
     const filters = getFilters();
+    if (AAA_FA_TABS[currentTab]) { refreshAaaFreeAgents(filters); return; }
     let dataTab = TAB_DATA[currentTab] || 'pitcher';
 
     const hasPitchTypeFilter = selectedPitchTypes.length > 0 && !(selectedPitchTypes.length === 1 && selectedPitchTypes[0] === 'All');

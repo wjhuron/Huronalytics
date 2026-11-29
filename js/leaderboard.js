@@ -338,6 +338,37 @@ const COLUMNS = {
                                 [HS, 'ctPlus'], [H, 'processPlus'], [HT, 'batSpeed'], [H, 'sprintSpeed']]))
     .concat(picks('projected', [[H, 'hpWARtot'], [H, 'hpWAR'], [H, 'hpWAR_pt'], [H, 'hpWAR3'], [H, 'hpWAR5']]));
   COLUMNS.faHitters[COLUMNS.faHitters.indexOf(COLUMNS.faHitters.filter(function (c) { return c.key === 'hBatRuns'; })[0])].sectionStart = true;
+  // AAA Free Agents tabs (2026-11-29, per Wally): unsigned players of the offseason sheet with 2026 Triple-A Statcast
+  // data. Rows come final from data/aaa_free_agents.json (scripts/builders/build_aaa_free_agents.py): Triple-A values,
+  // colored by rank in Triple-A; Stuff+, Loc+ and FB velocity on the MLB scale against the MLB pool. No projection.
+  function anyPick(tabs, key, group, first) {
+    for (var i = 0; i < tabs.length; i++) {
+      if (COLUMNS[tabs[i]].some(function (c) { return c.key === key; })) return pick(tabs[i], key, group, first);
+    }
+    throw new Error('AAA FA column ' + key + ' not found in ' + tabs.join(', '));
+  }
+  function anyPicks(tabs, group, keys) {
+    return keys.map(function (k, i) { return anyPick(tabs, k, group, i === 0); });
+  }
+  var club = { key: 'aaaClub', label: 'AAA Club', format: function (v) { return v || '--'; }, sortType: 'string', align: 'center', noPercentile: true,
+    desc: 'The Triple-A club he played for last in 2026. The Team column is the MLB organization he left.', group: 'fa_profile' };
+  var fbVelo = { key: 'fbVelo', label: 'FB Velo', format: Utils.formatDecimal(1), sortType: 'numeric', group: 'fa_aaa_skills',
+    desc: 'Average velocity (mph) of his primary fastball in Triple-A. Ranked against the MLB pool, like Stuff+ and Loc+ here: a pitch is the same pitch at any level.' };
+  var aaaRole = Object.assign({}, role, { desc: 'SP or RP as the offseason sheet lists him.' });
+  var aaaPos = Object.assign({}, hpos, { desc: 'Position as the offseason sheet lists him.' });
+  var PT = [P, PS, PB, 'pitchMetrics'], HTABS = [H, HB, HS, HT];
+  COLUMNS.faAAAPitchers = COLUMNS.pitcherStats.filter(function (c) { return c.group === 'info' && !c.isCompare; })
+    .concat([age, aaaRole, club])
+    .concat(anyPicks(PT, 'fa_aaa', ['g', 'gs', 'ip', 'tbf', 'era', 'hdERA']))
+    .concat(anyPicks(PT, 'fa_aaa_skills', ['kPct', 'bbPct', 'kbbPct', 'swStrPct', 'chasePct', 'xwOBA', 'xwOBAcon', 'hardHitPct',
+                                           'barrelPctAgainst', 'gbPct']))
+    .concat([fbVelo])
+    .concat(anyPicks(PT, 'fa_aaa_skills', ['stuffScore', 'locPlus', 'pitcherPlus']).map(function (c) { delete c.sectionStart; return c; }));
+  COLUMNS.faAAAHitters = COLUMNS.hitterStats.filter(function (c) { return HINFO[c.key] && c.key !== 'stands'; })
+    .concat([age, aaaPos, club])
+    .concat(anyPicks(HTABS, 'fa_aaa', ['g', 'pa', 'wRCplus', 'avg', 'obp', 'slg', 'hr', 'sb', 'bbPct', 'kPct']))
+    .concat(anyPicks(HTABS, 'fa_aaa_skills', ['wOBA', 'xwOBA', 'xSLG', 'ev95', 'hardHitPct', 'barrelPct', 'chasePct', 'whiffPct',
+                                              'izContactPct', 'bbPlus', 'sdPlus', 'ctPlus', 'processPlus', 'batSpeed']));
 })();
 
 const Leaderboard = {
@@ -683,7 +714,7 @@ const Leaderboard = {
 
     const groupRow = document.createElement('tr');
     groupRow.id = 'table-group-header';
-    const groupLabels = { info: '', rates: 'Rates', stats: 'Stats', metrics: 'Metrics', counting: 'Counting', advanced: 'Advanced', projected: 'Projected', fa_profile: 'Profile', fa_2026: '2026', fa_skills: 'Skills', fa_hdwar: 'hdWAR Parts', ev: 'Exit Velo', batted_ball: 'Batted Ball', spray: 'Spray', discipline: 'Discipline', bat_tracking: 'Bat Tracking', outcomes: 'Outcomes', expected: 'Expected', run_value: 'Run Value', quality: 'Quality', composition: 'Composition', supplemental: 'Supplemental', distance: 'Distance', baserunning: 'Baserunning' };
+    const groupLabels = { info: '', rates: 'Rates', stats: 'Stats', metrics: 'Metrics', counting: 'Counting', advanced: 'Advanced', projected: 'Projected', fa_profile: 'Profile', fa_2026: '2026', fa_aaa: '2026 Triple-A', fa_aaa_skills: 'Skills (colors: rank in Triple-A)', fa_skills: 'Skills', fa_hdwar: 'hdWAR Parts', ev: 'Exit Velo', batted_ball: 'Batted Ball', spray: 'Spray', discipline: 'Discipline', bat_tracking: 'Bat Tracking', outcomes: 'Outcomes', expected: 'Expected', run_value: 'Run Value', quality: 'Quality', composition: 'Composition', supplemental: 'Supplemental', distance: 'Distance', baserunning: 'Baserunning' };
     let prevGroup = null;
     const groupSpans = [];
     visCols.forEach(function (col) {
@@ -805,7 +836,7 @@ const Leaderboard = {
     document.getElementById('pagination').style.display = '';
 
     // Pinned average rows
-    if (pinnedBody && this.showLeagueAvg && data.length > 0) {
+    if (pinnedBody && this.showLeagueAvg && data.length > 0 && !opts.noLeagueAvg) {
       const thead2 = document.querySelector('#leaderboard-table thead');
       const thHeight = thead2 ? thead2.offsetHeight : 36;
 
@@ -948,7 +979,7 @@ const Leaderboard = {
       }
 
       // Player name as clickable link to player page (pitcher or hitter)
-      if ((col.key === 'pitcher' || col.key === 'hitter') && !isAvgRow && row.mlbId) {
+      if ((col.key === 'pitcher' || col.key === 'hitter') && !isAvgRow && row.mlbId && !row._noPage) {
         const nameLink = document.createElement('a');
         // Copyable link reproduces this row's view: per-team rows carry a
         // pteam pin; combined 2TM/3TM rows resolve to the full-season page.
