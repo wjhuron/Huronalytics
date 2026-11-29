@@ -23,6 +23,11 @@
   };
   const FA_TABS = { faPitchers: true, faHitters: true, faAAAPitchers: true, faAAAHitters: true };
   const AAA_FA_TABS = { faAAAPitchers: 'pitchers', faAAAHitters: 'hitters' };
+  // Default minimums of the AAA tabs. A CONVENTION, not an optimum: no sample size separates signal from noise here
+  // (on the 2026 Triple-A pool a hitter's xwOBA is half signal at about 200 PA and a pitcher's K-BB% at about 200
+  // batters, which would hide half of the list). 5 IP removes 27 of 232 pitchers, 20 of them rehab or short stints of
+  // players who are on the MLB tab; 50 PA removes 26 of 189 hitters, 16 of them on the MLB tab.
+  const AAA_FA_MIN = { ip: 5, pa: 50 };
 
   const TAB_DATA = {
     pitcherStats: 'pitcher', pitchMetrics: 'pitch',
@@ -461,7 +466,7 @@
     // The Free Agents pitcher page carries Min IP AND Min Pitches (per Wally
     // 2026-10-09); Pitchers > Stats keeps Min IP / Min TBF.
     document.getElementById('min-ip-filter-group').style.display =
-      (currentTab === 'pitcherStats' || currentTab === 'faPitchers') ? '' : 'none';
+      (currentTab === 'pitcherStats' || currentTab === 'faPitchers' || currentTab === 'faAAAPitchers') ? '' : 'none';
     document.getElementById('min-tbf-filter-group').style.display =
       currentTab === 'pitcherStats' ? '' : 'none';
     document.getElementById('min-bip-filter-group').style.display =
@@ -546,6 +551,10 @@
       statusSel.value = 'fa';
       minIpInput.value = '0';
       minCountInput.value = '1';
+      // AAA Free Agents open at 5 IP / 50 PA (per Wally 2026-11-29), a screen for rehab stints and cups of coffee, not a
+      // reliability gate: AAA_FA_MIN below says what was measured. Both stay adjustable.
+      if (tab === 'faAAAPitchers') minIpInput.value = String(AAA_FA_MIN.ip);
+      if (tab === 'faAAAHitters') minCountInput.value = String(AAA_FA_MIN.pa);
     } else if (FA_TABS[prevTab]) {
       statusSel.value = 'all';
       minIpInput.value = 'Q';
@@ -586,7 +595,7 @@
     document.getElementById('min-swings-filter-group').style.display =
       (!team && isHitterTab(currentTab) && currentTab !== 'hitterPitch' && currentTab !== 'hitterBattedBall') ? '' : 'none';
     document.getElementById('min-ip-filter-group').style.display =
-      (!team && (currentTab === 'pitcherStats' || currentTab === 'faPitchers')) ? '' : 'none';
+      (!team && (currentTab === 'pitcherStats' || currentTab === 'faPitchers' || currentTab === 'faAAAPitchers')) ? '' : 'none';
     document.getElementById('min-tbf-filter-group').style.display =
       (!team && currentTab === 'pitcherStats') ? '' : 'none';
     document.getElementById('min-bip-filter-group').style.display =
@@ -1014,7 +1023,7 @@
       // Arsenal (pitchMetrics) qualification is per-pitch-type (>=25 pitches),
       // NOT pitcher-level IP qualification — having thrown 25 of a pitch type
       // is enough for that pitch row to qualify regardless of total IP.
-      minIp: (currentTab === 'pitcherStats' || currentTab === 'faPitchers') ? _resolveMinIp() : (isPitcherTab(currentTab) && currentTab !== 'pitchMetrics' && minCountInput.value === 'Q' ? 'Q' : 0),
+      minIp: (currentTab === 'pitcherStats' || currentTab === 'faPitchers' || currentTab === 'faAAAPitchers') ? _resolveMinIp() : (isPitcherTab(currentTab) && currentTab !== 'pitchMetrics' && minCountInput.value === 'Q' ? 'Q' : 0),
       minTbf: currentTab === 'pitcherStats' ? (parseInt(minTbfInput.value) || 1) : 0,
       minBip: (currentTab === 'pitcherBattedBall' || currentTab === 'hitterBattedBall') ? (parseInt(minBipInput.value) || 1) : 0,
       minPitcherSwings: currentTab === 'pitcherSwingDecisions' ? (parseInt(minPitcherSwingsInput.value) || 1) : 0,
@@ -1090,6 +1099,11 @@
       if (pit && filters.role && filters.role !== 'all' && r.faRole !== filters.role) return false;
       if (qp && plain(pit ? r.pitcher : r.hitter).indexOf(qp) === -1) return false;
       if ((filters.minCount || 0) > 1 && ((pit ? r.count : r.pa) || 0) < filters.minCount) return false;
+      if (pit && typeof filters.minIp === 'number' && filters.minIp > 0) {
+        // '16.2' is 16 innings and 2 outs
+        const p = String(r.ip == null ? '0' : r.ip).split('.');
+        if ((parseInt(p[0], 10) || 0) + (parseInt(p[1], 10) || 0) / 3 < filters.minIp) return false;
+      }
       if (!pit && (filters.minSwings || 0) > 1 && (r.nSwings || 0) < filters.minSwings) return false;
       return true;
     });

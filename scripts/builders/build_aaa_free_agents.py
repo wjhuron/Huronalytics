@@ -55,6 +55,22 @@ OFFICIAL = {'pa': 'PA', 'avg': 'AVG', 'obp': 'OBP', 'slg': 'SLG', 'ops': 'OPS', 
             'hr': 'HR', 'sb': 'SB', 'bbPct': 'BB%', 'kPct': 'K%', 'wRCplus': 'wRC+'}
 # Pitch metrics keep the MLB scale and the MLB pool (cards.pitcher.AAA_MLB_RULED): row key -> pool key holding the MLB-scale value.
 MLB_RULED = {'stuffScore': 'stuffScoreMLB', 'locPlus': 'locPlusMLB', 'fbVelo': 'fbVelo'}
+# Sheet rows the date + name lookup cannot resolve, found by hand on 2026-11-29 in the MLB transactions feed (the data behind
+# each club's milb.com transactions page) and in milb_transactions_master.csv: (sheet tab, sheet cell) -> MLB id.
+# Two players of one name elected free agency on the same day (Ramos, Carlos Rodríguez), the feed spells a name another
+# way (Jihwan Bae) or dates the move a day earlier (Robles, 10/29), and for Foley and Leibrandt the feed holds NO
+# free-agency move at all (both still read on their Triple-A rosters there); the sheet is the authority for those two.
+SHEET_IDS = {
+    ('CIN', '11/2: LHSP Brandon Leibrandt (MLB)'): 605335,     # no election in the feed; id from his 2026 Louisville moves
+    ('CLE', '11/2: 2B Luis Rodríguez (CPX)'): 800170,          # ACL Guardians, "SS Luis Rodriguez elected free agency"
+    ('MIL', '11/2: 2B Ji-hwan Bae (MLB)'): 678225,             # Nashville Sounds, "CF Jihwan Bae elected free agency"
+    ('NYM', '11/2: CF José Ramos (AAA)'): 682947,              # Syracuse Mets
+    ('SDP', '11/2: C Carlos Rodríguez (A+)'): 692025,          # Fort Wayne TinCaps, C
+    ('SDP', '11/2: CF Carlos Rodríguez (AAA)'): 677578,        # El Paso Chihuahuas, RF
+    ('SEA', '10/30: RF Victor Robles'): 645302,                # Seattle Mariners, elected 2026-10-29
+    ('SFG', '11/2: RHRP Jason Foley (MLB)'): 671345,           # outrighted to Sacramento 2026-10-29; no election in the feed
+    ('SFG', '11/2: LF José Ramos (A+)'): 692374,               # Eugene Emeralds, OF
+}
 P_KEYS = ['tbf', 'era', 'hdERA', 'kPct', 'bbPct', 'kbbPct', 'swStrPct', 'chasePct', 'izWhiffPct', 'xwOBA', 'xwOBAcon', 'hardHitPct',
           'barrelPctAgainst', 'gbPct', 'babip', 'fbVelo', 'extension', 'pitcherPlus', 'xRv100']
 H_KEYS = ['xwOBA', 'xwOBAcon', 'xBA', 'xSLG', 'ev95', 'maxEV', 'hardHitPct', 'barrelPct', 'gbPct', 'chasePct', 'whiffPct', 'contactPct',
@@ -116,19 +132,23 @@ def main():
     deps, bad = unsigned_departures(read_sheet(sys.argv[1]))
     tx = B.transaction_ids(sorted({d['date'] for d in deps}))
     blocked = set(B.SIGNED) | set(B.RETIRED) | set(B.REMOVED)
-    by_id, no_id, n_blocked = {}, [], 0
+    by_id, no_id, n_blocked, n_hand = {}, [], 0, 0
     for d in deps:
         ids = tx.get((d['date'], B.norm_name(d['name'])))
-        if not ids or len(ids) != 1:
+        if (d['tab'], d['raw']) in SHEET_IDS:
+            mid = SHEET_IDS[(d['tab'], d['raw'])]
+            n_hand += 1
+        elif not ids or len(ids) != 1:
             no_id.append(d)
             continue
-        mid = next(iter(ids))
+        else:
+            mid = next(iter(ids))
         if mid in blocked:
             n_blocked += 1
             continue
         by_id.setdefault(mid, d)
     print(f'sheet: {len(deps)} unsigned departures, {len(by_id)} players with an id, {len(no_id)} with no id, '
-          f'{n_blocked} held out by SIGNED / RETIRED / REMOVED, {len(bad)} undated cells not read')
+          f'{n_hand} of them by SHEET_IDS, {n_blocked} held out by SIGNED / RETIRED / REMOVED, {len(bad)} undated cells not read')
 
     with open(POOL_P) as f:
         pool_p = json.load(f)
