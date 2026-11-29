@@ -79,6 +79,12 @@ RETAG_CACHE = os.path.join(DATA, '_milb2026', 'new_tab_stuff.json')
 ROCAAA_GRADES = os.path.join(DATA, '_milb2026', 'rocaaa_tab_grades.json')
 # The last offseason sheet this builder read, kept so a run with no sheet path (a --retag, a pool rebuild) uses the same
 # sheet. Give a path again whenever the sheet changed.
+# A re-tagged grade is used only when the graded NEW pitches cover at least this share of the pitcher's Triple-A season.
+# A pitcher added to the NEW tab since the last site update has no grade on his rows yet, except the pitches of a game
+# against Rochester (taken from the ROC / AAA tab): Gose read 53 of 871 on 2026-11-29, and a mean of those 53 is not his
+# Stuff+. Below the line the pool value stays and the run says so. The line is a convention inside a wide gap: on that
+# date every graded pitcher was at .94 or more and the ungraded one at .06.
+RETAG_MIN_COVERAGE = 0.90
 SHEET_COPY = os.path.join(DATA, '_milb2026', 'offseason_sheet.json')
 PITCHER_LABEL = re.compile(r'^(RH|LH)?(SP|RP|P)$')
 # Leaderboard key -> FanGraphs Triple-A column (the official line), as in build_aaa_hitter_quantiles.py.
@@ -367,6 +373,7 @@ def main():
     else:
         print(f're-tagged Stuff+: NO cache at {os.path.relpath(RETAG_CACHE, ROOT)}; every Stuff+ is the pool value. Build it with --retag.')
     n_retag = 0
+    retag_short = []
     # Pitcher+ replication: the pool's own inputs through score_row must give the pool's stored Pitcher+ before a re-tagged
     # input is trusted.
     pp_base = {k: tuple(v) for k, v in pool_p['pitcherPlusBase'].items()}
@@ -399,6 +406,9 @@ def main():
             for k, src in MLB_RULED.items():
                 row[k] = s.get(src)
             rt = retag.get(str(mid))
+            if rt and rt['graded'] < RETAG_MIN_COVERAGE * (s.get('count') or 0):
+                retag_short.append(f"{s['name']} ({rt['graded']} of {s.get('count')} pitches graded)")
+                rt = None
             if rt:
                 row.update(stuffScorePool=row['stuffScore'], stuffScore=rt['stuff'], stuffSource='NEW tab', stuffPitches=rt['graded'])
                 if rt.get('loc') is not None:
@@ -490,6 +500,9 @@ def main():
     os.replace(OUT + '.tmp', OUT)
     n_fg = sum(r['officialLine'] == 'FanGraphs' for r in hitters)
     print(f're-tagged Stuff+ applied to {n_retag} of {len(pitchers)} pitchers (the NEW-tab pitchers who are on these tabs)')
+    if retag_short:
+        print(f'   NOT re-tagged, the NEW tab holds too few graded pitches (under {RETAG_MIN_COVERAGE:.0%} of the season): '
+              + '; '.join(retag_short) + '. They keep the pool value. Run the site update so the tab gets its grades, then run this with --retag.')
     print(f'wrote {os.path.relpath(OUT, ROOT)}: {len(pitchers)} pitchers, {len(hitters)} hitters '
           f'({n_fg} hitters on the FanGraphs Triple-A line, {len(hitters) - n_fg} on the corpus line; {os.path.getsize(OUT) // 1024} KB)')
     for d in no_id:
