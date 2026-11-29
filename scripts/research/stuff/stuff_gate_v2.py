@@ -81,7 +81,8 @@ computes a PAIRED pitcher-bootstrap SE on every delta vs SHIPPED without a
 refit, and new variants never refit SHIPPED.
 
 VAA is handled ONCE, post hoc from vaa_raw, with slopes fit on the training
-seasons of each pair. Variant key 'vaa': 'raw' skips the adjustment.
+seasons of each pair. Variant key 'vaa': 'raw' skips the adjustment; 'within' fits
+the slopes inside (pitcher, pitch type), see fit_vaa_slopes.
 
 Spec (JSON, --spec):
   {
@@ -514,16 +515,30 @@ def load_frame(key):
 
 
 # ── per-pair preparation: VAA, anchors, derived candidates ───────────────
-def fit_vaa_slopes(dfs):
-    pool = pd.concat([d[['pitch_type', 'vaa_raw', 'plate_z']] for d in dfs],
-                     ignore_index=True).dropna()
+def fit_vaa_slopes(dfs, within=False):
+    """Slope of raw VAA on plate height per pitch type. within=True (spec 'vaa': 'within',
+    2026-11-29) removes the (pitcher, pitch type) mean of both inside each season frame
+    first, so the slope holds no between-pitcher part. The reference height stays the
+    pooled mean in both cases."""
+    cols = ['pitch_type', 'vaa_raw', 'plate_z'] + (['pitcher'] if within else [])
+    parts = []
+    for d in dfs:
+        q = d[cols].dropna()
+        q = q.assign(z0=q['plate_z'].astype(float), zd=q['plate_z'].astype(float),
+                     vd=q['vaa_raw'].astype(float))
+        if within:
+            g = q.groupby(['pitcher', 'pitch_type'], sort=False, observed=True)
+            q['zd'] = q['zd'] - g['zd'].transform('mean')
+            q['vd'] = q['vd'] - g['vd'].transform('mean')
+        parts.append(q[['pitch_type', 'z0', 'zd', 'vd']])
+    pool = pd.concat(parts, ignore_index=True)
     out = {}
-    for pt, sub in pool.groupby('pitch_type'):
+    for pt, sub in pool.groupby('pitch_type', observed=True):
         if len(sub) >= SLOPE_MIN:
-            z = sub.plate_z.values.astype(float)
-            v = sub.vaa_raw.values.astype(float)
+            z = sub.zd.values
+            v = sub.vd.values
             slope = float(np.cov(z, v)[0, 1] / np.var(z))
-            out[pt] = (slope, float(z.mean()))
+            out[pt] = (slope, float(sub.z0.values.mean()))
     return out
 
 
@@ -896,8 +911,13 @@ def run(spec_path, pairs, seeds, names_only=None):
             over = dict(vk[2])
             fr = {y: (load_frame(over[str(y)]) if str(y) in over else frames[y])
                   for y in train_years + [Y, Y1]}
-            slopes = (fit_vaa_slopes([fr[y] for y in train_years])
-                      if vk[0] == 'nvaa' else {})
+            if vk[0] not in ('nvaa', 'within', 'raw'):
+                sys.exit(f'unknown vaa variant {vk[0]!r}')
+            slopes = (fit_vaa_slopes([fr[y] for y in train_years], within=(vk[0] == 'within'))
+                      if vk[0] in ('nvaa', 'within') else {})
+            if vk[0] == 'within':
+                print('    within-pitcher VAA slopes: '
+                      + ' '.join(f'{k} {v[0]:.3f}' for k, v in sorted(slopes.items())), flush=True)
             P = {y: prepare(fr[y], slopes, vk[1]) for y in train_years + [Y, Y1]}
             del fr
             gc.collect()
