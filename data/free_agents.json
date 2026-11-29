@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-11-28",
+ "generatedAt": "2026-11-29",
  "ageSeason": 2027,
  "statedRoles": {
   "571945": "SP",
@@ -1132,15 +1132,6 @@
    "age": 35
   },
   {
-   "mlbId": 624641,
-   "name": "Sosa, Edmundo",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 31
-  },
-  {
    "mlbId": 628451,
    "name": "Ibáñez, Andy",
    "sources": [
@@ -1202,14 +1193,6 @@
   {
    "mlbId": 641312,
    "name": "Anderson, Shaun",
-   "sources": [
-    "elected"
-   ],
-   "age": 32
-  },
-  {
-   "mlbId": 641401,
-   "name": "Brogdon, Connor",
    "sources": [
     "elected"
    ],
@@ -1327,15 +1310,6 @@
     "elected"
    ],
    "age": 32
-  },
-  {
-   "mlbId": 642232,
-   "name": "Yarbrough, Ryan",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 35
   },
   {
    "mlbId": 642397,
@@ -2107,14 +2081,6 @@
    "name": "Pache, Cristian",
    "sources": [
     "elected"
-   ],
-   "age": 28
-  },
-  {
-   "mlbId": 665750,
-   "name": "Taveras, Leody",
-   "sources": [
-    "hand"
    ],
    "age": 28
   },
