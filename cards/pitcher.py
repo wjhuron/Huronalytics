@@ -5412,10 +5412,10 @@ def _scratch_stuff_scores(norm_by_pitcher, k_shrink=None, shift=None, cont_out=N
     #   pitcher in NO fold: the full model. No model saw his 2026 results, and
     #     it is the model CI grades ROC / AAA / NEW rows with, so a pure
     #     minor-league pitcher matches the sheet (99.8% of pitches).
-    # CI still grades the minor-league rows of a fold pitcher with the full
-    # model, which saw his MLB results: on 485 Triple-A pitchers the gap to his
-    # own fold follows his MLB luck (r .40, SE .04; mean abs .56 points, 10
-    # over 3). Those sheet atoms differ from the card until CI takes this rule.
+    # CI takes the same rule for ROC / AAA / NEW rows (train_stuff.main,
+    # _roc_predict). Before it, CI graded those rows with the full model, which
+    # saw a fold pitcher's MLB results: on 485 Triple-A pitchers the gap to his
+    # own fold followed his MLB luck (r .40, SE .04; mean abs .56 points).
     # CI grades the MLB rows of a pitcher newer than the bundle with fold 0;
     # the card uses the full model for him (mean abs gap .53 at pitcher level).
     _folds = bundle.get('fold_pitchers') or []

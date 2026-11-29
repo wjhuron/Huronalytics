@@ -1433,13 +1433,37 @@ def main():
         # only pure-ROC arms are fully out-of-sample here (audit 2026-09-02).
         _arm = roc_df['arm_angle'].notna().values
         roc_df['_raw'] = np.nan
+        # Model rule (2026-11-29, per Wally), the same as cards.pitcher.
+        # _scratch_stuff_scores: a pitcher in a training fold (he has 2026 MLB
+        # training rows) is graded by the fold model that held him out, so his
+        # own MLB results never grade his minor-league pitches; a pitcher in no
+        # fold keeps the full model, which never saw him. Until this date every
+        # ROC / AAA / NEW row took the full model, and for a fold pitcher the
+        # gap followed his MLB luck (485 Triple-A pitchers: r .40, SE .04).
+        _fp_roc = B['fold_pitchers'] if B is not None else fold_pitchers
+        _fold_roc = {pp: k for k, ps in enumerate(_fp_roc) for pp in ps}
+        _pf_roc = roc_df['pitcher'].map(_fold_roc).to_numpy(dtype='float64')   # NaN: in no fold
+
+        def _roc_predict(Xd, full, folds, pf):
+            raw = -full.predict(Xd)
+            for k, mm in enumerate(folds):
+                m = pf == k
+                if m.any():
+                    raw[m] = -mm.predict(Xd[m])
+            return raw
+
         if _arm.any():
             Xr = design(roc_df[_arm]).reindex(columns=X.columns, fill_value=0)
-            roc_df.loc[_arm, '_raw'] = -model.predict(Xr)
+            roc_df.loc[_arm, '_raw'] = _roc_predict(
+                Xr, model, B['fold_models'] if B is not None else fold_models, _pf_roc[_arm])
         if (~_arm).any():
             Xr_na = design(roc_df[~_arm], NOARM_FEATS).reindex(
                 columns=Xna.columns, fill_value=0)
-            roc_df.loc[~_arm, '_raw'] = -model_na.predict(Xr_na)
+            roc_df.loc[~_arm, '_raw'] = _roc_predict(
+                Xr_na, model_na, B['fold_models_na'] if B is not None else fold_models_na, _pf_roc[~_arm])
+        print(f'  ROC model rule: {int(np.isfinite(_pf_roc).sum())}/{len(roc_df)} pitches from '
+              f'{roc_df.loc[np.isfinite(_pf_roc), "pitcher"].nunique()} pitchers in a training fold '
+              f'(own fold model), the rest by the full model')
         # The anchor set must follow the model that produced the raw value.
         roc_df['_use_arm'] = _arm
 
