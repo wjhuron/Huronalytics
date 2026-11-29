@@ -10,6 +10,7 @@
   // True once the micro data has either loaded or failed for good.
   let microSettled = false;
   const HEAVY_FAIL_TEXT = 'The full data did not load, so splits, date ranges, team view and player pages are unavailable. Reload the page to try again.';
+  const TABLES_FAIL_TEXT = 'Part of the data did not load, so only the Pitcher Stats table is available. Reload the page to try again.';
   let selectedPitchTypes = []; // empty = all; or array of selected types
   let allData = []; // current filtered + sorted data (full, before pagination)
   let columnRangeFilters = {}; // { colKey: { min: number|null, max: number|null } }
@@ -203,6 +204,10 @@
           console.error('Hand splits prefetch failed:', e);
         });
       }).catch(function (e) { microSettled = true; console.error('Aggregator init failed:', e); });
+    });
+    DataStore.whenTablesFail(function () {
+      // The tab on screen may be one that can never render now.
+      if (DataStore.metadata) refresh();
     });
     DataStore.whenHeavyFails(function () {
       microSettled = true;
@@ -1232,7 +1237,8 @@
       setDataBanner((DataStore.heavyFailed || microSettled) ? HEAVY_FAIL_TEXT : 'Loading the full data for this filter\u2026');
       return;
     }
-    if (!DataStore.heavyFailed) setDataBanner(null);
+    // One line for whatever background data is missing for good; none otherwise.
+    setDataBanner(DataStore.heavyFailed ? HEAVY_FAIL_TEXT : (DataStore.tablesFailed ? TABLES_FAIL_TEXT : null));
     let dataTab = TAB_DATA[currentTab] || 'pitcher';
 
     const hasPitchTypeFilter = selectedPitchTypes.length > 0 && !(selectedPitchTypes.length === 1 && selectedPitchTypes[0] === 'All');
@@ -1250,6 +1256,16 @@
     // Re-runs itself once the chunk lands; the leaderboard keeps whatever it
     // was showing until then rather than flashing an empty table.
     if ((dataTab !== 'pitcher' || filters.viewMode === 'team') && !DataStore.tablesReady) {
+      if (DataStore.tablesFailed) {
+        // This tab can never render. Do not leave the previous tab's rows under
+        // its name: empty the body and say why (L3).
+        ['table-body', 'table-pinned-body'].forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el) el.innerHTML = '';
+        });
+        setDataBanner(TABLES_FAIL_TEXT);
+        return;
+      }
       DataStore.whenTables(function () { refresh(); });
       return;
     }
@@ -1384,7 +1400,13 @@
     (function () {
       const compactBtn = document.getElementById('compact-toggle');
       if (!compactBtn) return;
-      if (localStorage.getItem('compactMode') === '1') {
+      // Storage throws when the browser blocks site data. This runs inside the
+      // load chain, so an unguarded read sent the visitor to "Error loading
+      // data" with the data loaded (SITE_LOAD_STATES.md, L5). Compact mode is a
+      // convenience: without storage it lasts for the page.
+      var savedCompact = null;
+      try { savedCompact = window.localStorage.getItem('compactMode'); } catch (e) { savedCompact = null; }
+      if (savedCompact === '1') {
         document.body.classList.add('compact');
         compactBtn.classList.add('active');
       }
@@ -1392,7 +1414,7 @@
         document.body.classList.toggle('compact');
         const on = document.body.classList.contains('compact');
         compactBtn.classList.toggle('active', on);
-        localStorage.setItem('compactMode', on ? '1' : '0');
+        try { window.localStorage.setItem('compactMode', on ? '1' : '0'); } catch (e) { /* storage blocked: the choice lasts for this page */ }
       });
     })();
 

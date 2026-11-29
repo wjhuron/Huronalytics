@@ -176,6 +176,19 @@ const DataStore = {
     this._tablesCallbacks.push(cb);
   },
 
+  // Set when data_tables fails. Nothing retries it, so every tab but Pitcher
+  // Stats has no rows for good, and a refresh() that queued on whenTables()
+  // never runs. Until 2026-11-29 that was a console line only: the Hitters tab
+  // sat on the previous tab's rows with no message (SITE_LOAD_STATES.md, L3).
+  // data_heavy still loads after it, so heavyReady does NOT imply tablesReady
+  // on this path.
+  tablesFailed: false,
+  _tablesFailCallbacks: [],
+  whenTablesFail: function (cb) {
+    if (this.tablesFailed) { cb(); return; }
+    this._tablesFailCallbacks.push(cb);
+  },
+
   // Pitch details are sharded one file per pitcher (2026-08-03) rather than
   // riding in data_heavy, where they were 18.6 MB gz / 120.6 MB of JSON that
   // every visitor parsed to read at most a handful of pitchers. Each shard is
@@ -358,6 +371,9 @@ const DataStore = {
     }).catch(function (e) {
       // Pitcher stats still work; the other tabs stay in their loading state.
       console.error('Tables chunk failed to load:', e);
+      self.tablesFailed = true;
+      var fcbs = self._tablesFailCallbacks; self._tablesFailCallbacks = [];
+      fcbs.forEach(function (cb) { try { cb(); } catch (e2) { console.error(e2); } });
     }).then(function () { self._loadHeavy(); });
   },
 
