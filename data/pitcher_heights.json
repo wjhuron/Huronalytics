@@ -2161,6 +2161,7 @@
 "Selby, Colin": 74.0,
 "Selman, Sam": 74.0,
 "Semien, Marcus": 72.0,
+"Sena, Reidis": 70.0,
 "Senga, Kodai": 73.0,
 "Senger, Hayden": 73.0,
 "Senzatela, Antonio": 73.0,
@@ -9183,6 +9184,9 @@
 "Semien, Marcus": [
 543760
 ],
+"Sena, Reidis": [
+684128
+],
 "Senga, Kodai": [
 673540
 ],
@@ -10781,6 +10785,6 @@
 594798
 ]
 },
-"league_mean": 73.75,
-"n": 2693
+"league_mean": 73.74,
+"n": 2694
 }
