@@ -366,8 +366,13 @@ const COLUMNS = {
       // Stuff+ here: MLB scale; on the hand re-tagged pitch types for a pitcher who is in the NEW tab (build_aaa_free_agents.py).
       if (c.key === 'stuffScore') c.desc = 'Stuff+ of his Triple-A pitches on the MLB scale (100 is the MLB average), ranked against the MLB pool. For a pitcher in the NEW tab of the MiLB2026 workbook, it is the mean of the per-pitch grades on the re-tagged pitch types; for every other pitcher it is on the pitch types of the feed.';
       if (c.key === 'locPlus') c.desc = 'Loc+ of his Triple-A pitches on the MLB scale (100 is the MLB average), ranked against the MLB pool. For a pitcher in the NEW tab of the MiLB2026 workbook, it is the mean of the per-pitch grades on the re-tagged pitch types.';
-      if (c.key === 'pitcherPlus') c.desc = 'Pitcher+ on the Triple-A scale: 100 is the Triple-A average, ranked inside Triple-A. For a pitcher in the NEW tab of the MiLB2026 workbook, its Stuff+ and Loc+ inputs are the re-tagged grades.';
+      if (c.key === 'pitcherPlus') c.desc = 'Pitcher+ on the Triple-A scale: 100 is the Triple-A average, ranked inside Triple-A. It is the PREDICTIVE number: how his pitches and rates forecast, with the most weight on Stuff+ in a short sample. hdERA+ beside it is the descriptive number. For a pitcher in a scratch tab of the MiLB2026 workbook, its Stuff+ and Loc+ inputs are the re-tagged grades.';
       return c;
+    }))
+    // hdERA+ beside Pitcher+ (2026-11-30, per Wally): the descriptive number next to the predictive one.
+    .concat(anyPicks(PT, 'fa_aaa_skills', ['hdERAPlus']).map(function (c) {
+      delete c.sectionStart;
+      return Object.assign({}, c, { desc: 'hdERA on the 100 scale, against Triple-A: 100 is the Triple-A average, higher is better, each point is 1% of deserved run prevention. It is the DESCRIPTIVE number: what his Triple-A season deserved, walks and contact included. Pitcher+ beside it is the predictive number, so the two can disagree for a pitcher with good pitches and poor results.' });
     }));
   COLUMNS.faAAAHitters = COLUMNS.hitterStats.filter(function (c) { return HINFO[c.key] && c.key !== 'stands'; })
     .concat([age, aaaPos])

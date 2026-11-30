@@ -501,6 +501,7 @@ def main():
         if len(v) >= 50:
             quant_p[k] = [float(x) for x in np.percentile(v, np.arange(101))]
     rulers = {k: mlb_ruler(mlb_p, k) for k in MLB_RULED}
+    hd_anchor = float(pool_p['hdera']['anchor'])
     inv_p = {k: low_is_good(mlb_p, k) for k in P_KEYS + list(MLB_RULED)}
     inv_p['hdERA'] = True if inv_p.get('hdERA') is None else inv_p['hdERA']
     retag, retag_src = {}, {}
@@ -581,6 +582,14 @@ def main():
                     elif k in quant_p:
                         p = rank_in_quantiles(quant_p[k], v)
                         row[k + '_pctl'] = 100 - p if inv_p[k] else p
+                # hdERA+ (2026-11-30, per Wally): the descriptive number beside Pitcher+, the predictive one. It is the
+                # shipped construction (pipeline/eraplus.py: 200 - 100 x hdERA / anchor) on the Triple-A anchor of the
+                # pool's hdera block, so 100 is the Triple-A average and a point is 1% of deserved run prevention. It
+                # is hdERA on another scale, so it takes hdERA's rank. Stored unrounded; the site rounds it.
+                if row.get('hdERA') is not None:
+                    row['hdERAPlus'] = 200.0 - 100.0 * row['hdERA'] / hd_anchor
+                    if row.get('hdERA_pctl') is not None:
+                        row['hdERAPlus_pctl'] = row['hdERA_pctl']
                 pitchers.append(row)
             elif not is_p and str(mid) in pool_h:
                 s = pool_h[str(mid)]
@@ -630,6 +639,7 @@ def main():
              'hardHitPct': wmean(allp, 'hardHitPct', 'nBip'), 'barrelPctAgainst': wmean(allp, 'barrelPctAgainst', 'nBip'),
              'stuffScore': wmean(allp, 'stuffScoreMLB', 'count'), 'locPlus': wmean(allp, 'locPlusMLB', 'count'),
              'pitcherPlus': wmean(allp, 'pitcherPlus', 'tbf')}
+    avg_p['hdERAPlus'] = 200.0 - 100.0 * avg_p['hdERA'] / hd_anchor if avg_p.get('hdERA') is not None else None
     fgl = [v['line'] for v in fg.values() if v.get('line') and v['line'].get('PA')]
     tot = lambda k: sum(float(l.get(k) or 0) for l in fgl)
     tb = tot('1B') + 2 * tot('2B') + 3 * tot('3B') + 4 * tot('HR')
