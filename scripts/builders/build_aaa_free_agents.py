@@ -27,7 +27,7 @@ aaa_hitter_quantiles_rs.json. The site fetches it directly; no pipeline run is n
 
     .venv/bin/python scripts/builders/build_aaa_free_agents.py [/path/to/2026-27-MLB-Offseason.xlsx] [--retag]
     With no path it uses the last sheet it read (data/_milb2026/offseason_sheet.json).
-    --retag reads the MiLB2026 NEW tab again, grades it on this machine and refreshes the re-tagged grade cache. No site
+    --retag reads the MiLB2026 scratch tabs (NEW and R5) again, grades them on this machine and refreshes the re-tagged grade cache. No site
     update is needed.
     (the sheet as File > Download > Microsoft Excel, or the {tab: rows} JSON the sync tools use)
 
@@ -87,7 +87,12 @@ H_GRADES = {'bbPlus': 'bbPlusNoBat', 'ctPlus': 'ctPlus', 'sdPlus': 'sdPlus', 'pr
 # No pitch counts twice: one row per PitchID (a repeated PitchID stops the run), and a pitcher with more NEW pitches than
 # the pool holds stops the run.
 RETAG_CACHE = os.path.join(DATA, '_milb2026', 'new_tab_stuff.json')
-RETAG_FORMAT = 2
+RETAG_FORMAT = 3
+# Since 2026-11-30 (per Wally) the re-tag reads EVERY scratch tab of the workbook (pipeline.fetch.SCRATCH_TABS: NEW and R5),
+# so a pitcher re-tagged in the R5 tab gets his re-tagged grades on the Rule 5 tabs. Each tab is graded as its own frame,
+# because a pitcher's fastball reference comes from his own rows on that tab. A pitcher on two tabs takes the LAST tab in
+# RETAG_TAB_ORDER; the run names him.
+RETAG_TAB_ORDER = ('NEW', 'R5')
 # The last offseason sheet this builder read, kept so a run with no sheet path (a --retag, a pool rebuild) uses the same
 # sheet. Give a path again whenever the sheet changed.
 # A re-tagged grade is used only when the graded NEW pitches cover at least this share of the pitcher's Triple-A season.
@@ -234,7 +239,7 @@ def rule5_players(path, pool_ids, lines):
     return by_id, rows, no_pool, age_off, ref
 
 
-def grade_new_tab(new_rows):
+def grade_new_tab(new_rows, tab='NEW'):
     """{mlbId: {'name', 'n', 'g': [[pitch type, Stuff+, Loc+ group, Loc+], ...]}} for each NEW-tab pitcher's Triple-A
     regular-season pitches, graded here on the tab's pitch types. Both grades are unrounded and on the MLB scale.
     A pitcher is identified through the game: (gamePk, name) in the corpus player table, never by name alone."""
@@ -256,7 +261,7 @@ def grade_new_tab(new_rows):
     seen, by = set(), defaultdict(list)
     for p in new_rows:
         if p['PitchID'] in seen:
-            sys.exit(f"The NEW tab lists PitchID {p['PitchID']} more than once ({p['Pitcher']}); a pitch would count twice. "
+            sys.exit(f"The {tab} tab lists PitchID {p['PitchID']} more than once ({p['Pitcher']}); a pitch would count twice. "
                      'Nothing written. Remove the repeated rows from the tab.')
         seen.add(p['PitchID'])
         pk = p['PitchID'].split('_')[0]
@@ -306,26 +311,46 @@ def retag_means(grades, shift):
 
 
 def refresh_retag_cache():
-    """Read the NEW tab, grade its Triple-A regular-season pitches here and rewrite the re-tagged grade cache."""
-    from pipeline.fetch import read_scratch_tab_pitches
-    new_rows = read_scratch_tab_pitches('NEW')
-    got = grade_new_tab(new_rows)
-    n = sum(e['n'] for e in got.values())
-    ns = sum(1 for e in got.values() for x in e['g'] if x[1] is not None)
-    if len(got) < 20 or ns < 0.95 * n:
-        sys.exit(f'Only {len(got)} NEW-tab pitchers and {ns} of {n} pitches came back with a Stuff+; the cache is NOT rewritten. '
-                 'Check the NEW tab and stuff_plus/stuff_models.pkl.')
+    """Read every scratch tab, grade its Triple-A regular-season pitches here and rewrite the re-tagged grade cache."""
+    from pipeline.fetch import SCRATCH_TABS, read_scratch_tab_pitches
+    if set(SCRATCH_TABS) != set(RETAG_TAB_ORDER):
+        sys.exit(f'The scratch tabs are {SCRATCH_TABS} and RETAG_TAB_ORDER is {RETAG_TAB_ORDER}. Put the new tab in '
+                 'RETAG_TAB_ORDER (the last tab wins for a pitcher on two). The cache is NOT rewritten.')
     with open(POOL_P) as f:
         pool = json.load(f)['pitchers']
-    over = [(v['name'], v['n'], pool[m]['count']) for m, v in got.items() if m in pool and v['n'] > pool[m]['count']]
-    if over:
-        sys.exit(f'These pitchers have MORE Triple-A pitches in the NEW tab than the season holds (name, NEW, season): {over}. '
-                 'A pitch is listed twice or under the wrong game. The cache is NOT rewritten.')
+    tabs, notes = {}, []
+    for tab in RETAG_TAB_ORDER:
+        rows = read_scratch_tab_pitches(tab)
+        got = grade_new_tab(rows, tab)
+        n = sum(e['n'] for e in got.values())
+        ns = sum(1 for e in got.values() for x in e['g'] if x[1] is not None)
+        # NEW is the large tab: a short read of it is a failed read. R5 can be small, or empty.
+        if (tab == 'NEW' and len(got) < 20) or ns < 0.95 * n:
+            sys.exit(f'Only {len(got)} {tab}-tab pitchers and {ns} of {n} pitches came back with a Stuff+; the cache is NOT rewritten. '
+                     f'Check the {tab} tab and stuff_plus/stuff_models.pkl.')
+        over = [(v['name'], v['n'], pool[m]['count']) for m, v in got.items() if m in pool and v['n'] > pool[m]['count']]
+        if over:
+            sys.exit(f'These pitchers have MORE Triple-A pitches in the {tab} tab than the season holds (name, {tab}, season): {over}. '
+                     'A pitch is listed twice or under the wrong game. The cache is NOT rewritten.')
+        tabs[tab] = got
+        notes.append(f'{tab} tab read: {len(rows)} rows, {len(got)} pitchers and {n} Triple-A regular-season pitches graded here ({ns} with a Stuff+)')
     with open(RETAG_CACHE + '.tmp', 'w') as f:
-        json.dump({'format': RETAG_FORMAT, 'read': date.today().isoformat(), 'grades': got}, f, ensure_ascii=False)
+        json.dump({'format': RETAG_FORMAT, 'read': date.today().isoformat(), 'tabs': tabs}, f, ensure_ascii=False)
     os.replace(RETAG_CACHE + '.tmp', RETAG_CACHE)
-    print(f'NEW tab read: {len(new_rows)} rows, {len(got)} pitchers and {n} Triple-A regular-season pitches graded here '
-          f'({ns} with a Stuff+) -> {os.path.relpath(RETAG_CACHE, ROOT)}')
+    for line in notes:
+        print(line)
+    print(f'   -> {os.path.relpath(RETAG_CACHE, ROOT)}')
+
+
+def merged_retag(tabs):
+    """One {mlbId: grades} from the cache's per-tab grades; a pitcher on two tabs takes the last tab of RETAG_TAB_ORDER."""
+    out, src = {}, {}
+    for tab in RETAG_TAB_ORDER:
+        for mid, e in (tabs.get(tab) or {}).items():
+            if mid in out:
+                print(f"   re-tag: {e['name']} is on the {src[mid]} and {tab} tabs; the {tab} tab is used ({e['n']} pitches against {out[mid]['n']})")
+            out[mid], src[mid] = e, tab
+    return out, src
 
 
 def mlb_ruler(rows, key):
@@ -461,16 +486,19 @@ def main():
     rulers = {k: mlb_ruler(mlb_p, k) for k in MLB_RULED}
     inv_p = {k: low_is_good(mlb_p, k) for k in P_KEYS + list(MLB_RULED)}
     inv_p['hdERA'] = True if inv_p.get('hdERA') is None else inv_p['hdERA']
-    retag = {}
+    retag, retag_src = {}, {}
     if os.path.exists(RETAG_CACHE):
         with open(RETAG_CACHE) as f:
             _rt = json.load(f)
         if _rt.get('format') != RETAG_FORMAT:
-            print(f're-tagged Stuff+: {os.path.relpath(RETAG_CACHE, ROOT)} is in the old format (grades read from the sheet); it is NOT used. '
+            print(f're-tagged Stuff+: {os.path.relpath(RETAG_CACHE, ROOT)} is in an old format; it is NOT used. '
                   'Every Stuff+ is the pool value. Build it with --retag.')
         else:
-            retag = retag_means(_rt['grades'], pool_p['shift'])
-            print(f"re-tagged Stuff+: cache of {len(retag)} NEW-tab pitchers, graded here on {_rt['read']} (refresh with --retag)")
+            _merged, retag_src = merged_retag(_rt['tabs'])
+            retag = retag_means(_merged, pool_p['shift'])
+            print(f"re-tagged Stuff+: cache of {len(retag)} pitchers ("
+                  + ', '.join(f"{t} tab {sum(1 for m in retag if retag_src[m] == t)}" for t in RETAG_TAB_ORDER)
+                  + f"), graded here on {_rt['read']} (refresh with --retag)")
             if _rt['read'] < pool_p['meta']['built']:
                 print(f"   WARNING: the cache ({_rt['read']}) is older than the pool ({pool_p['meta']['built']}). After a retrain or a "
                       'grade design change, run this with --retag so both use one model.')
@@ -517,7 +545,7 @@ def main():
                     retag_short.append(f"{s['name']} ({rt['graded']} of {s.get('count')} pitches graded)")
                     rt = None
                 if rt:
-                    row.update(stuffScorePool=row['stuffScore'], stuffScore=rt['stuff'], stuffSource='NEW tab', stuffPitches=rt['graded'])
+                    row.update(stuffScorePool=row['stuffScore'], stuffScore=rt['stuff'], stuffSource=retag_src[str(mid)] + ' tab', stuffPitches=rt['graded'])
                     if rt.get('loc') is not None:
                         row.update(locPlusPool=row['locPlus'], locPlus=rt['loc'])
                     # Pitcher+ on the pool's Triple-A baseline, with the re-tagged grades on the Triple-A scale in place of the pool's
@@ -609,7 +637,7 @@ def main():
         json.dump(out, f, separators=(',', ':'), ensure_ascii=False)
     os.replace(OUT + '.tmp', OUT)
     n_fg = sum(r['officialLine'] == 'FanGraphs' for r in hitters)
-    print(f're-tagged Stuff+ applied to {n_retag} of {len(pitchers)} pitchers (the NEW-tab pitchers who are on these tabs)')
+    print(f're-tagged Stuff+ applied to {n_retag} of {len(pitchers)} pitchers (the scratch-tab pitchers who are on these tabs)')
     if retag_short:
         print(f'   NOT re-tagged, the NEW tab holds under {RETAG_MIN_COVERAGE:.0%} of the Triple-A season: '
               + '; '.join(retag_short) + '. They keep the pool value.')
