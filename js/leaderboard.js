@@ -386,7 +386,7 @@ const COLUMNS = {
   // name their source say "the Rule 5 list".
   function r5Columns(cols) {
     return cols.map(function (c) {
-      if (c.key === 'faRole') return Object.assign({}, c, { desc: 'SP or RP as the Rule 5 list has him; for SP/RP, the first one.' });
+      if (c.key === 'faRole') return Object.assign({}, c, { desc: 'SP when more than half of his Triple-A games were starts (GS / G), RP if not: the rule of the Pitchers tabs, on the Triple-A line shown here. The Rule 5 list gives his organization role, which can differ.' });
       if (c.key === 'position') return Object.assign({}, c, { desc: 'Positions as the Rule 5 list has him.' });
       return c;
     });
