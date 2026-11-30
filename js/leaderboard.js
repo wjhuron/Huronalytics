@@ -361,19 +361,19 @@ const COLUMNS = {
     .concat(anyPicks(PT, 'fa_aaa_skills', ['kPct', 'bbPct', 'kbbPct', 'swStrPct', 'chasePct', 'xwOBA', 'xwOBAcon', 'hardHitPct',
                                            'barrelPctAgainst', 'gbPct']))
     .concat([fbVelo])
-    .concat(anyPicks(PT, 'fa_aaa_skills', ['stuffScore', 'locPlus', 'pitcherPlus']).map(function (c) {
+    .concat(anyPicks(PT, 'fa_aaa_skills', ['stuffScore', 'locPlus']).concat(anyPicks(PT, 'fa_angles', ['hdERAPlus', 'pitcherPlus'])).map(function (c, i) {
       delete c.sectionStart;
+      if (c.key === 'hdERAPlus') { c.sectionStart = true; c.label = 'hdERA+'; c.desc = 'ANGLE 1, how he pitched in Triple-A this season. hdERA on the 100 scale, against Triple-A: 100 is the Triple-A average, higher is better, each point is 1% of deserved run prevention. Walks and contact count in full.'; }
       // Stuff+ here: MLB scale; on the hand re-tagged pitch types for a pitcher who is in the NEW tab (build_aaa_free_agents.py).
       if (c.key === 'stuffScore') c.desc = 'Stuff+ of his Triple-A pitches on the MLB scale (100 is the MLB average), ranked against the MLB pool. For a pitcher in the NEW tab of the MiLB2026 workbook, it is the mean of the per-pitch grades on the re-tagged pitch types; for every other pitcher it is on the pitch types of the feed.';
       if (c.key === 'locPlus') c.desc = 'Loc+ of his Triple-A pitches on the MLB scale (100 is the MLB average), ranked against the MLB pool. For a pitcher in the NEW tab of the MiLB2026 workbook, it is the mean of the per-pitch grades on the re-tagged pitch types.';
-      if (c.key === 'pitcherPlus') c.desc = 'Pitcher+ on the Triple-A scale: 100 is the Triple-A average, ranked inside Triple-A. It is the PREDICTIVE number: how his pitches and rates forecast. Here it uses Triple-A weights, measured on the 2026 Triple-A season: Loc+ 33%, K% 21%, xRV/100 16%, Stuff+ 15%, in-zone whiff 10%, GB% 5%. Location carries far more in Triple-A than in MLB, where Loc+ is 6%. hdERA+ beside it is the descriptive number. For a pitcher in a scratch tab of the MiLB2026 workbook, its Stuff+ and Loc+ inputs are the re-tagged grades.';
+      if (c.key === 'pitcherPlus') c.desc = 'ANGLE 2, how he will pitch in Triple-A next season. Pitcher+ on the Triple-A scale: 100 is the Triple-A average, ranked inside Triple-A. Here it uses Triple-A weights, measured on the 2026 Triple-A season: Loc+ 33%, K% 21%, xRV/100 16%, Stuff+ 15%, in-zone whiff 10%, GB% 5%. Location carries far more in Triple-A than in MLB, where Loc+ is 6%. hdERA+ beside it is the descriptive number. For a pitcher in a scratch tab of the MiLB2026 workbook, its Stuff+ and Loc+ inputs are the re-tagged grades.';
       return c;
     }))
-    // hdERA+ beside Pitcher+ (2026-11-30, per Wally): the descriptive number next to the predictive one.
-    .concat(anyPicks(PT, 'fa_aaa_skills', ['hdERAPlus']).map(function (c) {
-      delete c.sectionStart;
-      return Object.assign({}, c, { desc: 'hdERA on the 100 scale, against Triple-A: 100 is the Triple-A average, higher is better, each point is 1% of deserved run prevention. It is the DESCRIPTIVE number: what his Triple-A season deserved, walks and contact included. Pitcher+ beside it is the predictive number, so the two can disagree for a pitcher with good pitches and poor results.' });
-    }));
+    // The three angles (2026-11-30, per Wally): how he pitched in Triple-A this season (hdERA+), how he will pitch in
+    // Triple-A next season (Pitcher+ on the Triple-A weights), how he will pitch in MLB next season (Proj MLB ERA).
+    .concat([{ key: 'mlbEraProj', label: 'MLB ERA', format: Utils.formatDecimal(2), sortType: 'numeric', group: 'fa_angles',
+      desc: 'ANGLE 3, the MLB ERA to expect next season IF he pitches in MLB. From his Triple-A strikeout rate, Stuff+ and workload, fit on 2023 to 2025 Triple-A seasons against the next MLB season. The forecast is weak (r .18), so most pitchers sit between 4.0 and 4.8, and the result lands 1.7 runs below to 1.4 above it for 8 pitchers in 10. It does not use walk rate: among pitchers who reach MLB, Triple-A walks do not move the MLB ERA, but a high walk rate halves the chance to reach MLB at all, and this number does not show that chance.' }]);
   COLUMNS.faAAAHitters = COLUMNS.hitterStats.filter(function (c) { return HINFO[c.key] && c.key !== 'stands'; })
     .concat([age, aaaPos])
     .concat(anyPicks(HTABS, 'fa_aaa', ['g', 'pa', 'wRCplus', 'xWRCplus', 'avg', 'obp', 'slg', 'hr', 'sb', 'bbPct', 'kPct']).map(function (c) {
@@ -742,7 +742,7 @@ const Leaderboard = {
 
     const groupRow = document.createElement('tr');
     groupRow.id = 'table-group-header';
-    const groupLabels = { info: '', rates: 'Rates', stats: 'Stats', metrics: 'Metrics', counting: 'Counting', advanced: 'Advanced', projected: 'Projected', fa_profile: 'Profile', fa_2026: '2026', fa_aaa: '2026 Triple-A', fa_aaa_skills: 'Skills (colors: rank in Triple-A)', fa_skills: 'Skills', fa_hdwar: 'hdWAR Parts', ev: 'Exit Velo', batted_ball: 'Batted Ball', spray: 'Spray', discipline: 'Discipline', bat_tracking: 'Bat Tracking', outcomes: 'Outcomes', expected: 'Expected', run_value: 'Run Value', quality: 'Quality', composition: 'Composition', supplemental: 'Supplemental', distance: 'Distance', baserunning: 'Baserunning' };
+    const groupLabels = { info: '', rates: 'Rates', stats: 'Stats', metrics: 'Metrics', counting: 'Counting', advanced: 'Advanced', projected: 'Projected', fa_profile: 'Profile', fa_2026: '2026', fa_aaa: '2026 Triple-A', fa_aaa_skills: 'Skills (colors: rank in Triple-A)', fa_angles: 'AAA 2026 / AAA 2027 / MLB 2027', fa_skills: 'Skills', fa_hdwar: 'hdWAR Parts', ev: 'Exit Velo', batted_ball: 'Batted Ball', spray: 'Spray', discipline: 'Discipline', bat_tracking: 'Bat Tracking', outcomes: 'Outcomes', expected: 'Expected', run_value: 'Run Value', quality: 'Quality', composition: 'Composition', supplemental: 'Supplemental', distance: 'Distance', baserunning: 'Baserunning' };
     let prevGroup = null;
     const groupSpans = [];
     visCols.forEach(function (col) {
