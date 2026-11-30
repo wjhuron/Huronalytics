@@ -559,15 +559,6 @@
    "age": 33
   },
   {
-   "mlbId": 601713,
-   "name": "Pivetta, Nick",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 34
-  },
-  {
    "mlbId": 602104,
    "name": "Urías, Ramón",
    "sources": [
@@ -1237,14 +1228,6 @@
    "age": 32
   },
   {
-   "mlbId": 642121,
-   "name": "Sulser, Cole",
-   "sources": [
-    "elected"
-   ],
-   "age": 37
-  },
-  {
    "mlbId": 642152,
    "name": "Trivino III, Lou",
    "sources": [
@@ -1311,15 +1294,6 @@
     "elected"
    ],
    "age": 36
-  },
-  {
-   "mlbId": 643396,
-   "name": "Kiner-Falefa, Isiah",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 32
   },
   {
    "mlbId": 643410,
@@ -1571,14 +1545,6 @@
    ],
    "fgStatus": "IS_FA",
    "age": 35
-  },
-  {
-   "mlbId": 657136,
-   "name": "Wong, Connor",
-   "sources": [
-    "elected"
-   ],
-   "age": 31
   },
   {
    "mlbId": 657265,
@@ -2560,14 +2526,6 @@
     "elected"
    ],
    "age": 32
-  },
-  {
-   "mlbId": 676664,
-   "name": "Sears, JP",
-   "sources": [
-    "elected"
-   ],
-   "age": 31
   },
   {
    "mlbId": 676694,

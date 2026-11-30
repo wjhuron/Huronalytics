@@ -375,6 +375,11 @@ REMOVED = {
     669456: 'Shane Bieber, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30)',
     664034: 'Ty France, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30)',
     677161: 'Zack Kelly, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30)',
+    642121: 'Cole Sulser, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30 (second read))',
+    657136: 'Connor Wong, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30 (second read))',
+    643396: 'Isiah Kiner-Falefa, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30 (second read))',
+    676664: 'JP Sears, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30 (second read))',
+    601713: 'Nick Pivetta, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30 (second read))',
 }
 # Role stated by hand, per Wally 2026-11-28: these pitchers read SP on the Free Agents tab and take the starter hpWAR
 # (scripts/builders/build_hpwar.py reads `role` from the JSON), although under half of their 2026 games were starts. The
