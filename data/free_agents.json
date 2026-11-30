@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-11-29",
+ "generatedAt": "2026-11-30",
  "ageSeason": 2027,
  "statedRoles": {
   "571945": "SP",
@@ -10,15 +10,6 @@
   "680573": "SP"
  },
  "players": [
-  {
-   "mlbId": 445276,
-   "name": "Jansen, Kenley",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "PROBABLY_FA",
-   "age": 39
-  },
   {
    "mlbId": 453286,
    "name": "Scherzer, Max",
@@ -228,15 +219,6 @@
     "elected"
    ],
    "age": 37
-  },
-  {
-   "mlbId": 545121,
-   "name": "Vargas, Ildemaro",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 35
   },
   {
    "mlbId": 545341,
@@ -736,14 +718,6 @@
    "age": 32
   },
   {
-   "mlbId": 606303,
-   "name": "Payamps, Joel",
-   "sources": [
-    "elected"
-   ],
-   "age": 33
-  },
-  {
    "mlbId": 606965,
    "name": "Devenski, Chris",
    "sources": [
@@ -1210,14 +1184,6 @@
    "age": 32
   },
   {
-   "mlbId": 641656,
-   "name": "Hamilton, Ian",
-   "sources": [
-    "elected"
-   ],
-   "age": 32
-  },
-  {
    "mlbId": 641680,
    "name": "Heim, Jonah",
    "sources": [
@@ -1425,15 +1391,6 @@
    "age": 30
   },
   {
-   "mlbId": 650333,
-   "name": "Arraez, Luis",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 30
-  },
-  {
    "mlbId": 650391,
    "name": "Jiménez, Eloy",
    "sources": [
@@ -1451,32 +1408,6 @@
    ],
    "fgStatus": "IS_FA",
    "age": 30
-  },
-  {
-   "mlbId": 650556,
-   "name": "Abreu, Bryan",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 30
-  },
-  {
-   "mlbId": 650559,
-   "name": "De La Cruz, Bryan",
-   "sources": [
-    "elected"
-   ],
-   "age": 30
-  },
-  {
-   "mlbId": 650633,
-   "name": "King, Michael",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 32
   },
   {
    "mlbId": 650644,
@@ -1913,15 +1844,6 @@
    "age": 32
   },
   {
-   "mlbId": 664034,
-   "name": "France, Ty",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 32
-  },
-  {
    "mlbId": 664040,
    "name": "Lowe, Brandon",
    "sources": [
@@ -2332,15 +2254,6 @@
    "age": 27
   },
   {
-   "mlbId": 669456,
-   "name": "Bieber, Shane",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 32
-  },
-  {
    "mlbId": 669717,
    "name": "Wilson, Will",
    "sources": [
@@ -2553,15 +2466,6 @@
    "age": 27
   },
   {
-   "mlbId": 673548,
-   "name": "Suzuki, Seiya",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 32
-  },
-  {
    "mlbId": 673995,
    "name": "Wendzel, Davis",
    "sources": [
@@ -2712,14 +2616,6 @@
     "elected"
    ],
    "age": 28
-  },
-  {
-   "mlbId": 677161,
-   "name": "Kelly, Zack",
-   "sources": [
-    "released"
-   ],
-   "age": 32
   },
   {
    "mlbId": 677870,
@@ -2921,14 +2817,6 @@
     "released"
    ],
    "age": 29
-  },
-  {
-   "mlbId": 686796,
-   "name": "Walston, Blake",
-   "sources": [
-    "elected"
-   ],
-   "age": 26
   },
   {
    "mlbId": 686823,

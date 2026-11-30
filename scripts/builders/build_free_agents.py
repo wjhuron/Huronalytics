@@ -362,6 +362,19 @@ REMOVED = {
     670042: 'Luke Raley, per Wally 2026-11-29 (New Team on the offseason sheet, read 2026-11-29)',
     684007: 'Shota Imanaga, per Wally 2026-11-29 (New Team on the offseason sheet, read 2026-11-29)',
     666619: 'Gregory Santos, per Wally 2026-11-29 (DET MiLB Signings on the offseason sheet, no departure row; per Wally 2026-11-29)',
+    686796: 'Blake Walston, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30)',
+    650556: 'Bryan Abreu, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30)',
+    650559: 'Bryan De La Cruz, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30)',
+    641656: 'Ian Hamilton, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30)',
+    545121: 'Ildemaro Vargas, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30)',
+    606303: 'Joel Payamps, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30)',
+    445276: 'Kenley Jansen, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30)',
+    650333: 'Luis Arraez, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30)',
+    650633: 'Michael King, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30)',
+    673548: 'Seiya Suzuki, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30)',
+    669456: 'Shane Bieber, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30)',
+    664034: 'Ty France, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30)',
+    677161: 'Zack Kelly, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30)',
 }
 # Role stated by hand, per Wally 2026-11-28: these pitchers read SP on the Free Agents tab and take the starter hpWAR
 # (scripts/builders/build_hpwar.py reads `role` from the JSON), although under half of their 2026 games were starts. The
