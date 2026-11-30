@@ -131,6 +131,11 @@ RULE5_IDS = {
     ('Ben Wereski', 'CIN'): 686844,            # MLB.com 1998-06-22 (age 28.4 on the list's date; the list says 29.1); Louisville
     ('Wilian Bormie', 'TEX'): 693781,          # MLB.com 2001-04-07 (25.6; the list says 23.7); Round Rock
 }
+# Players the list does not have, added by hand (per Wally): MLB id -> the list's fields. The role comes from his Triple-A
+# line like every other row. A hand entry obeys the other rules: no pool row or a Free Agents tab row means no Rule 5 row.
+RULE5_ADD = {
+    688692: {'Player': 'Jared Simpson', 'Team': 'WSN', 'Pos': 'RP', 'Level': 'AAA', 'Throws': 'L', 'Bats': 'L'},   # Rochester; in the R5 tab, 2026-11-30
+}
 # Sean Sullivan (PIT, RP, 26.1 on the list) is MLB id 696155, born 2000-10-02, right-handed: 9.2 IP at Double-A and 5.1 at
 # Single-A in 2026, no Triple-A game, so he has no row. The pool's Sean Sullivan (807743, born 2002-07-22, left-handed,
 # Albuquerque) is the pitcher on the White Sox 40-man roster and is not on the list. Checked 2026-11-30, per Wally.
@@ -234,6 +239,18 @@ def rule5_players(path, pool_ids, lines):
                       'name': x['Player'], 'extra': {'fv': x.get('FV') or None, 'orgRank': int(x['Org Rank']) if x.get('Org Rank') else None,
                                                      'acquired': x.get('Acquired') or None, 'listThrows': x.get('Throws') or None,
                                                      'listBats': x.get('Bats') or None}}
+    for mid, x in RULE5_ADD.items():
+        if mid in by_id:
+            sys.exit(f"RULE5_ADD: {x['Player']} ({mid}) is on the list now; remove the hand entry. Nothing written.")
+        if mid not in pool_ids:
+            print(f"   RULE5_ADD: {x['Player']} ({mid}) has no Triple-A pool row; no Rule 5 row for him.")
+            continue
+        pos = x['Pos']
+        is_p = pos in R5_PITCHER_POS
+        by_id[mid] = {'tab': R5_TEAM.get(x['Team'], x['Team']), 'kind': 'Rule 5 eligible', 'date': None, 'pos': pos, 'level': x['Level'],
+                      'isPitcher': is_p, 'role': pos.split('/')[0] if is_p else None, 'name': x['Player'],
+                      'extra': {'fv': None, 'orgRank': None, 'acquired': None, 'listThrows': x.get('Throws'), 'listBats': x.get('Bats'),
+                                'addedByHand': True}}
     if twice:
         sys.exit('Rule 5 list: two rows resolve to one MLB id: ' + ', '.join(x['Player'] for x in twice) + '. Nothing written.')
     return by_id, rows, no_pool, age_off, ref
