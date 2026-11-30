@@ -43,7 +43,10 @@ def season_frame(bat, stuff):
         st = stuff.get(pid, {})
         xr = e.get('xrv', {}).get('v')
         rows.append({'pid': pid, 'n': b.get('pitches') or 0,
-                     'stuffScore': st.get('s_r'), 'locPlus': e.get('loc', {}).get('v'),
+                     # The raw location value is HITTER-perspective (lower is better), so it is negated to read like Loc+.
+                     # Until 2026-11-30 it entered with the wrong sign: the 2026-11-11 result (.171) carries that defect,
+                     # and the fixed formula reads .221 (rank_pitcherplus_aaa.py, arm mlb_old).
+                     'stuffScore': st.get('s_r'), 'locPlus': None if e.get('loc', {}).get('v') is None else -e['loc']['v'],
                      'kPct': b.get('k_pct'), 'izWhiffPct': None if zc is None else 1 - zc,
                      'xRv100': None if xr is None else -xr, 'gbPct': b.get('gb_pct')})
     return pd.DataFrame(rows)
