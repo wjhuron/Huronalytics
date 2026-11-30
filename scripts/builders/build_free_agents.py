@@ -380,6 +380,20 @@ REMOVED = {
     643396: 'Isiah Kiner-Falefa, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30 (second read))',
     676664: 'JP Sears, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30 (second read))',
     601713: 'Nick Pivetta, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30 (second read))',
+    663559: 'Bailey Falter, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30 (third read))',
+    687223: 'Carson Palmquist, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30 (third read))',
+    605280: 'Clay Holmes, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30 (third read))',
+    662139: 'Daulton Varsho, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30 (third read))',
+    697811: 'Dylan Ross, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30 (third read))',
+    650402: 'Gleyber Torres, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30 (third read))',
+    571510: 'Matthew Boyd, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30 (third read))',
+    621112: 'Paul Blackburn, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30 (third read))',
+    656976: 'Pavin Smith, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30 (third read))',
+    657656: 'Ramón Laureano, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30 (third read))',
+    595345: 'Steven Okert, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30 (third read))',
+    666181: 'Will Benson, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30 (third read))',
+    694350: 'Zach Brzykcy, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30 (third read))',
+    670097: 'Zack Short, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30 (third read))',
 }
 # Role stated by hand, per Wally 2026-11-28: these pitchers read SP on the Free Agents tab and take the starter hpWAR
 # (scripts/builders/build_hpwar.py reads `role` from the JSON), although under half of their 2026 games were starts. The

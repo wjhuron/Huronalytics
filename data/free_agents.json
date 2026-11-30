@@ -283,15 +283,6 @@
    "age": 35
   },
   {
-   "mlbId": 571510,
-   "name": "Boyd, Matthew",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 36
-  },
-  {
    "mlbId": 571578,
    "name": "Corbin, Patrick",
    "sources": [
@@ -495,15 +486,6 @@
    "age": 39
   },
   {
-   "mlbId": 595345,
-   "name": "Okert, Steven",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 35
-  },
-  {
    "mlbId": 595978,
    "name": "Hedges, Austin",
    "sources": [
@@ -624,15 +606,6 @@
   {
    "mlbId": 605242,
    "name": "Fulmer, Michael",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 34
-  },
-  {
-   "mlbId": 605280,
-   "name": "Holmes, Clay",
    "sources": [
     "fangraphs"
    ],
@@ -904,15 +877,6 @@
    ],
    "fgStatus": "IS_FA",
    "age": 32
-  },
-  {
-   "mlbId": 621112,
-   "name": "Blackburn, Paul",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 33
   },
   {
    "mlbId": 621121,
@@ -1375,15 +1339,6 @@
    "age": 30
   },
   {
-   "mlbId": 650402,
-   "name": "Torres, Gleyber",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 30
-  },
-  {
    "mlbId": 650644,
    "name": "Civale, Aaron",
    "sources": [
@@ -1521,14 +1476,6 @@
    "age": 34
   },
   {
-   "mlbId": 656976,
-   "name": "Smith, Pavin",
-   "sources": [
-    "elected"
-   ],
-   "age": 31
-  },
-  {
    "mlbId": 657041,
    "name": "Thomas, Lane",
    "sources": [
@@ -1581,15 +1528,6 @@
    "age": 33
   },
   {
-   "mlbId": 657656,
-   "name": "Laureano, Ramón",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 32
-  },
-  {
    "mlbId": 657756,
    "name": "Seabold, Connor",
    "sources": [
@@ -1631,15 +1569,6 @@
    "age": 32
   },
   {
-   "mlbId": 662139,
-   "name": "Varsho, Daulton",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 30
-  },
-  {
    "mlbId": 662144,
    "name": "Keller, Brian",
    "sources": [
@@ -1671,14 +1600,6 @@
     "fangraphs"
    ],
    "fgStatus": "IS_FA",
-   "age": 30
-  },
-  {
-   "mlbId": 663559,
-   "name": "Falter, Bailey",
-   "sources": [
-    "elected"
-   ],
    "age": 30
   },
   {
@@ -1957,14 +1878,6 @@
   {
    "mlbId": 666163,
    "name": "Rortvedt, Ben",
-   "sources": [
-    "elected"
-   ],
-   "age": 29
-  },
-  {
-   "mlbId": 666181,
-   "name": "Benson, Will",
    "sources": [
     "elected"
    ],
@@ -2266,14 +2179,6 @@
    "name": "Mills, Wyatt",
    "sources": [
     "released"
-   ],
-   "age": 32
-  },
-  {
-   "mlbId": 670097,
-   "name": "Short, Zack",
-   "sources": [
-    "elected"
    ],
    "age": 32
   },
@@ -2793,14 +2698,6 @@
    "age": 28
   },
   {
-   "mlbId": 687223,
-   "name": "Palmquist, Carson",
-   "sources": [
-    "elected"
-   ],
-   "age": 26
-  },
-  {
    "mlbId": 687287,
    "name": "Monteverde, Patrick",
    "sources": [
@@ -2849,28 +2746,12 @@
    "age": 28
   },
   {
-   "mlbId": 694350,
-   "name": "Brzykcy, Zach",
-   "sources": [
-    "elected"
-   ],
-   "age": 27
-  },
-  {
    "mlbId": 694363,
    "name": "Shuster, Jared",
    "sources": [
     "elected"
    ],
    "age": 28
-  },
-  {
-   "mlbId": 697811,
-   "name": "Ross, Dylan",
-   "sources": [
-    "elected"
-   ],
-   "age": 26
   },
   {
    "mlbId": 808970,
