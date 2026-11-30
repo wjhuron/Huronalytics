@@ -65,6 +65,41 @@ COMPONENTS = (
     ('gbPct',      0.12, 333.0),
 )
 
+# ── Triple-A weights (2026-11-30, per Wally) ────────────────────────────
+# A baseline built for a Triple-A pool (scripts/research/cards/
+# aaa_pitcher_pool.py) carries these in base['_components'], and
+# _raw_score reads the base's own components before COMPONENTS. So the AAA
+# cards, the AAA Free Agents tabs and the Rule 5 tabs score Pitcher+ with
+# Triple-A weights, and every MLB path (no '_components' key) is unchanged.
+# ROC rows on the site still take the MLB weights and the MLB baseline.
+#
+# Why: the MLB weights were never tested on Triple-A pitchers. On the 2026
+# Triple-A season (858 pitchers, each pitcher's games split into two halves,
+# one half's Pitcher+ against the other half's xRV/100, pitch-weighted;
+# scripts/research/cards/aaa_pitcherplus_splithalf.py) the MLB weights read
+# r .271, below K-BB% alone (.307), and were about 9 points too generous to
+# pitchers with a 16%+ walk rate (-.348 runs/100 against the stated runs,
+# SE .059). A fit of the same six terms on Triple-A, held out by pitcher
+# fold, reads .327 (+.057, SE .016). The weight moves to location: Loc+
+# .31 to .36 in every fold against .06 in MLB. BB% as a seventh term adds
+# nothing after that (-.0005).
+# The weights are that fit, normalized and rounded to 2 decimals (the
+# rounded set reads .340 on the same rows). ONE season and no season
+# replicate: there is no second Triple-A corpus. Re-fit when one exists.
+# The k constants are the MLB ones, a CONVENTION here: on this split-half
+# objective every k prefers less shrinkage, to the bound at 0 (+.019 at one
+# tenth of each k). That objective ranks pitchers of like sample size and
+# does not price the calibration of a small sample, which is what k is for,
+# so it does not decide k.
+COMPONENTS_AAA = (
+    ('stuffScore', 0.15, 42.0),
+    ('locPlus',    0.33, 215.0),
+    ('kPct',       0.21, 398.0),
+    ('izWhiffPct', 0.10, 421.0),
+    ('xRv100',     0.16, 1046.0),
+    ('gbPct',      0.05, 333.0),
+)
+
 QUAL_N = 300          # min pitches to enter the (mu, sigma) baseline pool
 SCALE_K = 10          # points per SD of the composite
 MIN_POOL = 50         # below this many qualified pitchers, don't score at all
@@ -289,7 +324,7 @@ def _is_combined_team(t):
     return isinstance(t, str) and t.endswith('TM') and t[:-2].isdigit()
 
 
-def build_baseline(rows, aaa_teams=('ROC', 'AAA')):
+def build_baseline(rows, aaa_teams=('ROC', 'AAA'), components=None):
     """Per-component (mu, sigma) from the qualified MLB pool, plus the
     composite's own (mu, sigma) for the final 100 +/- 10 rescale.
 
@@ -297,13 +332,18 @@ def build_baseline(rows, aaa_teams=('ROC', 'AAA')):
     a league mean is the pitch-weighted mean, not the mean of pitcher
     means); sigma is the unweighted between-pitcher SD, which is what the
     z-score is expressed in.
+
+    components: another weight set (COMPONENTS_AAA). It is stored in the
+    base as '_components', so every later score_row on this base uses it.
     """
     aaa_teams = set(aaa_teams)
     pool = [r for r in rows if _is_baseline(r, aaa_teams)]
     if len(pool) < MIN_POOL:
         return None
     base = {}
-    for key, _w, _k in COMPONENTS:
+    if components is not None:
+        base['_components'] = tuple(tuple(c) for c in components)
+    for key, _w, _k in (components or COMPONENTS):
         vals, wts = [], []
         for r in pool:
             v = _component_value(r, key)
@@ -342,7 +382,7 @@ def _raw_score(row, base):
     average. Returns None only if EVERY component is missing."""
     n = _count_of(row)
     total, seen = 0.0, 0
-    for key, w, k in COMPONENTS:
+    for key, w, k in (base.get('_components') or COMPONENTS):
         v = _component_value(row, key)
         if v is None:
             continue

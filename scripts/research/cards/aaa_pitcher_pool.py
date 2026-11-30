@@ -37,7 +37,7 @@ from cards import milb_corpus as mc  # noqa: E402
 from cards import pitcher as P  # noqa: E402
 from pipeline.compute import compute_expected_stats, compute_stats  # noqa: E402
 from pipeline.eraplus import DH_B_AAA, N0_XW, POOL_MIN_OUTS  # noqa: E402
-from pipeline.pitcherplus import build_baseline, score_row  # noqa: E402
+from pipeline.pitcherplus import COMPONENTS_AAA, build_baseline, score_row  # noqa: E402
 from pipeline.utils import WHIFF_DESCRIPTIONS, is_no_pitch, safe_float  # noqa: E402
 
 OUT = os.path.join(ROOT, 'data', '_milb2026')
@@ -344,13 +344,15 @@ def main():
 
     # Pitcher+ on the AAA pool's own baseline (shipped rule: 300 pitches, count-weighted mu).
     rows = [dict(r, team=r['club']) for r in pitchers.values()]
-    base = build_baseline(rows, aaa_teams=())
+    # Triple-A weights since 2026-11-30 (pipeline/pitcherplus.py COMPONENTS_AAA); the base carries them for every reader.
+    base = build_baseline(rows, aaa_teams=(), components=COMPONENTS_AAA)
     if base is None:
         sys.exit('Pitcher+ baseline came back empty (fewer than 50 pitchers at 300 pitches).')
     for mid, r in pitchers.items():
         v = score_row(dict(r, team=r['club']), base)
         r['pitcherPlus'] = None if (r.get('stuffScore') is None or r.get('xRv100') is None) else v
-    print('Pitcher+ AAA baseline:', {k: (round(m, 4), round(s, 4)) for k, (m, s) in base.items()})
+    print('Pitcher+ AAA baseline:', {k: (round(v[0], 4), round(v[1], 4)) for k, v in base.items() if k != '_components'},
+          '| weights:', {c[0]: c[1] for c in base['_components']})
 
     # League averages, the process_data rules: per type by pitches (xwOBAcon by BIP), overall by
     # pitches with K%/BB% by batters faced.
