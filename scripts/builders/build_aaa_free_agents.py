@@ -100,10 +100,11 @@ OUT_R5 = os.path.join(DATA, 'rule5_eligible.json')
 R5_COPY = os.path.join(DATA, '_milb2026', 'rule5_list.csv')        # the last list read; its mtime is the list's date
 R5_PITCHER_POS = {'SP', 'RP', 'SP/RP'}                              # every other Pos on the list is a position player
 R5_TEAM = {'CHW': 'CWS', 'WSN': 'WSH'}                             # the list's club codes -> the site's
-# Role on the Rule 5 tabs is the site's rule (Utils.isStarter: GS / G above SP_GS_RATIO) on the Triple-A line the row
-# shows, not the list's label (per Wally 2026-11-30). The list writes a pitcher's organization role: on the first build
-# 24 of 64 "SP" had half or fewer of their Triple-A games as starts (Minton 8 G, 0 GS), and the Role filter showed them.
-# The list's label is kept on the row as sheetPos, and is the role only for a pitcher with no official Triple-A games.
+# Role on the Rule 5 tabs AND the AAA Free Agents tabs is the site's rule (Utils.isStarter: GS / G above SP_GS_RATIO) on
+# the Triple-A line the row shows, not the list's or the sheet's label (per Wally 2026-11-30). The Rule 5 list writes a
+# pitcher's organization role: on the first build 24 of 64 "SP" had half or fewer of their Triple-A games as starts
+# (Minton 8 G, 0 GS), and the Role filter showed them. On the offseason sheet 11 of 190 labels disagreed. The label is
+# kept on the row as sheetPos, and is the role only for a pitcher with no official Triple-A games.
 # The list's Age is a decimal as of the list's date. A pool player is the same person when his age on the day the list
 # was saved is within this many years of it. Measured 2026-11-30 on 319 same-name pairs: 316 fall inside -.02 to +.09
 # (the list ran about two weeks old), and the other 3 are 0.7 to 1.9 years away, three different people. Any value from
@@ -224,7 +225,7 @@ def rule5_players(path, pool_ids, lines):
         pos = x['Pos'].strip()
         is_p = pos in R5_PITCHER_POS
         by_id[mid] = {'tab': R5_TEAM.get(x['Team'], x['Team']), 'kind': 'Rule 5 eligible', 'date': None, 'pos': pos,
-                      'level': x['Level'].strip(), 'isPitcher': is_p, 'role': pos.split('/')[0] if is_p else None, 'roleFromLine': True,
+                      'level': x['Level'].strip(), 'isPitcher': is_p, 'role': pos.split('/')[0] if is_p else None,
                       'name': x['Player'], 'extra': {'fv': x.get('FV') or None, 'orgRank': int(x['Org Rank']) if x.get('Org Rank') else None,
                                                      'acquired': x.get('Acquired') or None, 'listThrows': x.get('Throws') or None,
                                                      'listBats': x.get('Bats') or None}}
@@ -503,7 +504,7 @@ def main():
                 row.update(pitcher=s['name'], aaaClub=s['club'], throws=s.get('throws'), count=s.get('count'),
                            faRole=d['role'] if 'role' in d else ('SP' if d['pos'].endswith('SP') else ('RP' if d['pos'].endswith('RP') else None)))
                 ln = lines['pitching'].get(mid) or {}
-                if d.get('roleFromLine') and (ln.get('gamesPitched') or 0) > 0:
+                if (ln.get('gamesPitched') or 0) > 0:
                     row['faRole'] = 'SP' if (ln.get('gamesStarted') or 0) / ln['gamesPitched'] > SP_GS_RATIO else 'RP'
                 row.update(g=ln.get('gamesPitched') if ln else None, gs=ln.get('gamesStarted') if ln else None,
                            ip=str(ln['inningsPitched']) if ln.get('inningsPitched') not in (None, '') else None)   # '35.0', as the MLB rows store it

@@ -352,7 +352,7 @@ const COLUMNS = {
   }
   var fbVelo = { key: 'fbVelo', label: 'FB Velo', format: Utils.formatDecimal(1), sortType: 'numeric', group: 'fa_aaa_skills',
     desc: 'Average velocity (mph) of his primary fastball in Triple-A. Ranked against the MLB pool, like Stuff+ and Loc+ here: a pitch is the same pitch at any level.' };
-  var aaaRole = Object.assign({}, role, { desc: 'SP or RP as the offseason sheet lists him.' });
+  var aaaRole = Object.assign({}, role, { desc: 'SP when more than half of his Triple-A games were starts (GS / G), RP if not: the rule of the Pitchers tabs, on the Triple-A line shown here.' });
   var aaaPos = Object.assign({}, hpos, { desc: 'Position as the offseason sheet lists him.' });
   var PT = [P, PS, PB, 'pitchMetrics'], HTABS = [H, HB, HS, HT];
   COLUMNS.faAAAPitchers = COLUMNS.pitcherStats.filter(function (c) { return c.group === 'info' && !c.isCompare; })
@@ -386,7 +386,6 @@ const COLUMNS = {
   // name their source say "the Rule 5 list".
   function r5Columns(cols) {
     return cols.map(function (c) {
-      if (c.key === 'faRole') return Object.assign({}, c, { desc: 'SP when more than half of his Triple-A games were starts (GS / G), RP if not: the rule of the Pitchers tabs, on the Triple-A line shown here. The Rule 5 list gives his organization role, which can differ.' });
       if (c.key === 'position') return Object.assign({}, c, { desc: 'Positions as the Rule 5 list has him.' });
       return c;
     });
