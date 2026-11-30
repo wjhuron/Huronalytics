@@ -503,24 +503,28 @@ def main():
             quant_p[k] = [float(x) for x in np.percentile(v, np.arange(101))]
     rulers = {k: mlb_ruler(mlb_p, k) for k in MLB_RULED}
     hd_anchor = float(pool_p['hdera']['anchor'])
-    # The third angle (2026-11-30, per Wally): the MLB ERA to expect next season IF he pitches in MLB, from
-    # scripts/research/projection/aaa_to_mlb_era.py (K%, Stuff+ and Triple-A workload, fit on 2023-2025 -> the next MLB
-    # season, held out by season; r .18, so the values sit close together). It ranks inside the Triple-A pitchers on
-    # Savant's line, like every other outcome here. A pitcher under that script's 100-pitch floor has no value.
-    mlb_era = {}
+    # The third angle (2026-11-30, per Wally), two numbers from scripts/research/projection/aaa_to_mlb_era.py: the
+    # chance that he throws an MLB pitch next season (mlbChance), and the MLB ERA to expect IF he does (mlbEraProj:
+    # his forecast MLB K% and BB% at the MLB price of a strikeout and a walk, plus Stuff+ and Triple-A workload; fit on
+    # 2023-2025 -> the next MLB season, held out by season; r .19, so the values sit close together). Both rank inside
+    # the Triple-A pitchers on Savant's line, like every other outcome here. Under that script's 100-pitch floor a
+    # pitcher has neither. A re-tagged pitcher's two numbers move by the script's own Stuff+ slopes (mlb_stuff).
+    mlb_era, mlb_stuff = {}, None
     if os.path.exists(MLB_ERA):
         with open(MLB_ERA) as f:
             _me = json.load(f)
-        mlb_era = _me['pitchers']
+        mlb_era, mlb_stuff = _me['pitchers'], _me['stuff']
         if _me['built'] < pool_p['meta']['built']:
             print(f"   WARNING: {os.path.relpath(MLB_ERA, ROOT)} ({_me['built']}) is older than the pool ({pool_p['meta']['built']}). "
                   'Run: .venv/bin/python scripts/research/projection/aaa_to_mlb_era.py apply')
     else:
         print(f'MLB ERA expectation: NO file at {os.path.relpath(MLB_ERA, ROOT)}; the column is blank. '
               'Build it: .venv/bin/python scripts/research/projection/aaa_to_mlb_era.py apply')
-    _qv = [mlb_era[m] for m, r in pool_p['pitchers'].items()
+    _qm = [m for m, r in pool_p['pitchers'].items()
            if m in mlb_era and tg.get(r['club']) and (r.get('tbf') or 0) >= PCTL_BF_PER_GAME_MLB * tg[r['club']]]
-    quant_mlb = [float(x) for x in np.percentile(_qv, np.arange(101))] if len(_qv) >= 50 else None
+    sig = lambda x: 1.0 / (1.0 + float(np.exp(-x)))
+    quant_mlb = [float(x) for x in np.percentile([mlb_era[m]['era'] for m in _qm], np.arange(101))] if len(_qm) >= 50 else None
+    quant_chance = [float(x) for x in np.percentile([sig(mlb_era[m]['logit']) for m in _qm], np.arange(101))] if len(_qm) >= 50 else None
     inv_p = {k: low_is_good(mlb_p, k) for k in P_KEYS + list(MLB_RULED)}
     inv_p['hdERA'] = True if inv_p.get('hdERA') is None else inv_p['hdERA']
     retag, retag_src = {}, {}
@@ -606,9 +610,18 @@ def main():
                 # pool's hdera block, so 100 is the Triple-A average and a point is 1% of deserved run prevention. It
                 # is hdERA on another scale, so it takes hdERA's rank. Stored unrounded; the site rounds it.
                 if str(mid) in mlb_era:
-                    row['mlbEraProj'] = mlb_era[str(mid)]
+                    me = mlb_era[str(mid)]
+                    era_v, logit_v = me['era'], me['logit']
+                    if rt and s.get('stuffScoreMLB') is not None:
+                        # the re-tagged Stuff+ in place of the pool's, through the model's own shrink and slopes
+                        n_ = s.get('count') or 0
+                        dz = (rt['stuff'] - s['stuffScoreMLB']) / mlb_stuff['sd'] * n_ / (n_ + mlb_stuff['k'])
+                        era_v += mlb_stuff['dEraPerZ'] * dz
+                        logit_v += mlb_stuff['dLogitPerZ'] * dz
+                    row.update(mlbEraProj=era_v, mlbChance=sig(logit_v), mlbKProj=me['k'], mlbBBProj=me['bb'])
                     if quant_mlb:
-                        row['mlbEraProj_pctl'] = 100 - rank_in_quantiles(quant_mlb, row['mlbEraProj'])     # a low ERA is good
+                        row['mlbEraProj_pctl'] = 100 - rank_in_quantiles(quant_mlb, era_v)     # a low ERA is good
+                        row['mlbChance_pctl'] = rank_in_quantiles(quant_chance, row['mlbChance'])
                 if row.get('hdERA') is not None:
                     row['hdERAPlus'] = 200.0 - 100.0 * row['hdERA'] / hd_anchor
                     if row.get('hdERA_pctl') is not None:
@@ -663,8 +676,9 @@ def main():
              'stuffScore': wmean(allp, 'stuffScoreMLB', 'count'), 'locPlus': wmean(allp, 'locPlusMLB', 'count'),
              'pitcherPlus': wmean(allp, 'pitcherPlus', 'tbf')}
     avg_p['hdERAPlus'] = 200.0 - 100.0 * avg_p['hdERA'] / hd_anchor if avg_p.get('hdERA') is not None else None
-    _mv = [(mlb_era[m], r['count']) for m, r in pool_p['pitchers'].items() if m in mlb_era and r.get('count')]
-    avg_p['mlbEraProj'] = sum(a * b for a, b in _mv) / sum(b for _a, b in _mv) if _mv else None
+    _mv = [(mlb_era[m]['era'], sig(mlb_era[m]['logit']), r['count']) for m, r in pool_p['pitchers'].items() if m in mlb_era and r.get('count')]
+    avg_p['mlbEraProj'] = sum(a * c for a, _b, c in _mv) / sum(c for _a, _b, c in _mv) if _mv else None
+    avg_p['mlbChance'] = sum(b for _a, b, _c in _mv) / len(_mv) if _mv else None        # per pitcher: it is a count of pitchers
     fgl = [v['line'] for v in fg.values() if v.get('line') and v['line'].get('PA')]
     tot = lambda k: sum(float(l.get(k) or 0) for l in fgl)
     tb = tot('1B') + 2 * tot('2B') + 3 * tot('3B') + 4 * tot('HR')

@@ -372,8 +372,10 @@ const COLUMNS = {
     }))
     // The three angles (2026-11-30, per Wally): how he pitched in Triple-A this season (hdERA+), how he will pitch in
     // Triple-A next season (Pitcher+ on the Triple-A weights), how he will pitch in MLB next season (Proj MLB ERA).
-    .concat([{ key: 'mlbEraProj', label: 'MLB ERA', format: Utils.formatDecimal(2), sortType: 'numeric', group: 'fa_angles',
-      desc: 'ANGLE 3, the MLB ERA to expect next season IF he pitches in MLB. From his Triple-A strikeout rate, Stuff+ and workload, fit on 2023 to 2025 Triple-A seasons against the next MLB season. The forecast is weak (r .18), so most pitchers sit between 4.0 and 4.8, and the result lands 1.7 runs below to 1.4 above it for 8 pitchers in 10. It does not use walk rate: among pitchers who reach MLB, Triple-A walks do not move the MLB ERA, but a high walk rate halves the chance to reach MLB at all, and this number does not show that chance.' }]);
+    .concat([{ key: 'mlbChance', label: 'MLB %', format: function (v) { return v == null ? '--' : Math.round(v * 100) + '%'; }, sortType: 'numeric', group: 'fa_angles',
+      desc: 'ANGLE 3, part one: the chance that he throws an MLB pitch next season. From his Triple-A strikeout rate, walk rate, Stuff+, age, role and MLB time this season, fit on 2,951 Triple-A pitcher seasons of 2023 to 2025. Held out by season it is calibrated: of the pitchers it gave 21%, 22% reached MLB; of those it gave 64%, 67% did. It does not know roster status (40-man, free agent, Rule 5).' },
+    { key: 'mlbEraProj', label: 'MLB ERA', format: Utils.formatDecimal(2), sortType: 'numeric', group: 'fa_angles',
+      desc: 'ANGLE 3, part two: the MLB ERA to expect next season IF he pitches in MLB. His MLB strikeout rate and walk rate are forecast from Triple-A, then priced at what a strikeout and a walk cost in MLB; Stuff+ and Triple-A workload supply the rest. Fit on 2023 to 2025 Triple-A seasons against the next MLB season. The forecast is weak (r .19), so most pitchers sit between 3.8 and 5.0, and the result lands 1.7 runs below to 1.4 above it for 8 pitchers in 10. Read it with MLB %: a wild pitcher can show a fair ERA here and a small chance to get there.' }]);
   COLUMNS.faAAAHitters = COLUMNS.hitterStats.filter(function (c) { return HINFO[c.key] && c.key !== 'stands'; })
     .concat([age, aaaPos])
     .concat(anyPicks(HTABS, 'fa_aaa', ['g', 'pa', 'wRCplus', 'xWRCplus', 'avg', 'obp', 'slg', 'hr', 'sb', 'bbPct', 'kPct']).map(function (c) {
@@ -742,7 +744,7 @@ const Leaderboard = {
 
     const groupRow = document.createElement('tr');
     groupRow.id = 'table-group-header';
-    const groupLabels = { info: '', rates: 'Rates', stats: 'Stats', metrics: 'Metrics', counting: 'Counting', advanced: 'Advanced', projected: 'Projected', fa_profile: 'Profile', fa_2026: '2026', fa_aaa: '2026 Triple-A', fa_aaa_skills: 'Skills (colors: rank in Triple-A)', fa_angles: 'AAA 2026 / AAA 2027 / MLB 2027', fa_skills: 'Skills', fa_hdwar: 'hdWAR Parts', ev: 'Exit Velo', batted_ball: 'Batted Ball', spray: 'Spray', discipline: 'Discipline', bat_tracking: 'Bat Tracking', outcomes: 'Outcomes', expected: 'Expected', run_value: 'Run Value', quality: 'Quality', composition: 'Composition', supplemental: 'Supplemental', distance: 'Distance', baserunning: 'Baserunning' };
+    const groupLabels = { info: '', rates: 'Rates', stats: 'Stats', metrics: 'Metrics', counting: 'Counting', advanced: 'Advanced', projected: 'Projected', fa_profile: 'Profile', fa_2026: '2026', fa_aaa: '2026 Triple-A', fa_aaa_skills: 'Skills (colors: rank in Triple-A)', fa_angles: 'AAA 2026 / AAA 2027 / MLB 2027 (chance, ERA)', fa_skills: 'Skills', fa_hdwar: 'hdWAR Parts', ev: 'Exit Velo', batted_ball: 'Batted Ball', spray: 'Spray', discipline: 'Discipline', bat_tracking: 'Bat Tracking', outcomes: 'Outcomes', expected: 'Expected', run_value: 'Run Value', quality: 'Quality', composition: 'Composition', supplemental: 'Supplemental', distance: 'Distance', baserunning: 'Baserunning' };
     let prevGroup = null;
     const groupSpans = [];
     visCols.forEach(function (col) {
