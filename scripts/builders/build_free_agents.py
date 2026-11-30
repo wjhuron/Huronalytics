@@ -394,6 +394,7 @@ REMOVED = {
     666181: 'Will Benson, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30 (third read))',
     694350: 'Zach Brzykcy, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30 (third read))',
     670097: 'Zack Short, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30 (third read))',
+    641793: 'Zack Littell, per Wally 2026-11-30 (TBR MiLB Signings on the offseason sheet, no departure row; per Wally 2026-11-30)',
 }
 # Role stated by hand, per Wally 2026-11-28: these pitchers read SP on the Free Agents tab and take the starter hpWAR
 # (scripts/builders/build_hpwar.py reads `role` from the JSON), although under half of their 2026 games were starts. The
