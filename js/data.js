@@ -79,23 +79,30 @@ const DataStore = {
   // and committed by hand, so it also loads with no-cache. Rows are final:
   // values and Triple-A percentiles come from the builder, nothing is
   // re-aggregated here. `_noPage` stops the name link (no player page data).
+  // The Rule 5 tabs (2026-11-30) are the same kind of list from the same
+  // builder: data/rule5_eligible.json. STATIC_LISTS maps the DataStore key
+  // (app.js STATIC_LIST_OF) to its file.
   aaaFreeAgents: null,
-  _aaaFaPromise: null,
-  loadAaaFreeAgents: function () {
+  rule5: null,
+  STATIC_LISTS: { aaaFreeAgents: 'data/aaa_free_agents.json', rule5: 'data/rule5_eligible.json' },
+  _staticListPromise: {},
+  loadStaticList: function (key) {
     var self = this;
-    if (this._aaaFaPromise) return this._aaaFaPromise;
-    this._aaaFaPromise = fetch('data/aaa_free_agents.json', { cache: 'no-cache' }).then(function (resp) {
-      if (!resp.ok) throw new Error('AAA free-agent file fetch failed: HTTP ' + resp.status);
+    var url = this.STATIC_LISTS[key];
+    if (!url) return Promise.reject(new Error('no static list named ' + key));
+    if (this._staticListPromise[key]) return this._staticListPromise[key];
+    this._staticListPromise[key] = fetch(url, { cache: 'no-cache' }).then(function (resp) {
+      if (!resp.ok) throw new Error(url + ' fetch failed: HTTP ' + resp.status);
       return resp.json();
     }).then(function (d) {
       ['pitchers', 'hitters'].forEach(function (k) { (d[k] || []).forEach(function (r) { r._noPage = true; }); });
-      self.aaaFreeAgents = d;
+      self[key] = d;
       return d;
     }).catch(function (e) {
-      self._aaaFaPromise = null;
+      delete self._staticListPromise[key];
       throw e;
     });
-    return this._aaaFaPromise;
+    return this._staticListPromise[key];
   },
   _faPromise: null,
   loadFreeAgents: function () {

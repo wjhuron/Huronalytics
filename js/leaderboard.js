@@ -381,6 +381,18 @@ const COLUMNS = {
       if (['bbPlus', 'sdPlus', 'ctPlus', 'processPlus'].indexOf(c.key) === -1) return c;
       return Object.assign({}, c, { desc: c.label + ' on the Triple-A scale: 100 is the Triple-A average, as on the AAA cards. The MLB-scale grade is divided by the Triple-A mean of that grade.' + (c.key === 'bbPlus' ? ' It carries no bat-speed prior, because Triple-A bat tracking covers few swings.' : '') });
     }));
+  // Rule 5 tabs (2026-11-30, per Wally): the players of the Rule 5 eligibility list with 2026 Triple-A data, in the
+  // AAA Free Agents format, column for column (data/rule5_eligible.json, the same builder). Only the two columns that
+  // name their source say "the Rule 5 list".
+  function r5Columns(cols) {
+    return cols.map(function (c) {
+      if (c.key === 'faRole') return Object.assign({}, c, { desc: 'SP or RP as the Rule 5 list has him; for SP/RP, the first one.' });
+      if (c.key === 'position') return Object.assign({}, c, { desc: 'Positions as the Rule 5 list has him.' });
+      return c;
+    });
+  }
+  COLUMNS.faR5Pitchers = r5Columns(COLUMNS.faAAAPitchers);
+  COLUMNS.faR5Hitters = r5Columns(COLUMNS.faAAAHitters);
 })();
 
 const Leaderboard = {

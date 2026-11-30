@@ -30,7 +30,17 @@ aaa_hitter_quantiles_rs.json. The site fetches it directly; no pipeline run is n
     --retag reads the MiLB2026 NEW tab again, grades it on this machine and refreshes the re-tagged grade cache. No site
     update is needed.
     (the sheet as File > Download > Microsoft Excel, or the {tab: rows} JSON the sync tools use)
+
+The same run also writes data/rule5_eligible.json, the rows behind the Rule 5 tabs (2026-11-30, per Wally): the players of
+a Rule 5 eligibility list (CSV: Player, Team, Pos, Age, FV, Org Rank, Level, Signed, Bats, Throws, Acquired) who have 2026
+Triple-A data in the same pools. Same row format, same rulers, same Triple-A average row; `team` is his organization.
+The list holds no ids, so a player is matched to a pool player by name AND birth date (the list's Age against the
+official line's birth date), then by hand for a spelling the list writes another way (RULE5_IDS). A name with no pool
+player of that age is left out: no Triple-A data, which is the tab's rule.
+    --rule5 /path/to/rule-5-all.csv   read a new list; with no flag the run uses the last list read
+                                      (data/_milb2026/rule5_list.csv), and writes no Rule 5 file when there is none.
 """
+import csv
 import json
 import os
 import re
@@ -84,6 +94,28 @@ RETAG_FORMAT = 2
 # inside a wide gap: on 2026-11-29 every pitcher was at .94 or more, or at .06.
 RETAG_MIN_COVERAGE = 0.90
 SHEET_COPY = os.path.join(DATA, '_milb2026', 'offseason_sheet.json')
+# ---- Rule 5 tabs (2026-11-30, per Wally)
+OUT_R5 = os.path.join(DATA, 'rule5_eligible.json')
+R5_COPY = os.path.join(DATA, '_milb2026', 'rule5_list.csv')        # the last list read; its mtime is the list's date
+R5_PITCHER_POS = {'SP', 'RP', 'SP/RP'}                              # every other Pos on the list is a position player
+R5_TEAM = {'CHW': 'CWS', 'WSN': 'WSH'}                             # the list's club codes -> the site's
+# The list's Age is a decimal as of the list's date. A pool player is the same person when his age on the day the list
+# was saved is within this many years of it. Measured 2026-11-30 on 319 same-name pairs: 316 fall inside -.02 to +.09
+# (the list ran about two weeks old), and the other 3 are 0.7 to 1.9 years away, three different people. Any value from
+# .1 to .6 gives the same matches, so the line is a convention inside that gap.
+R5_AGE_TOL = 0.25
+# A list spelling the pool writes another way, found 2026-11-30 by last name + birth date + position:
+# (list name, list club) -> MLB id.
+RULE5_IDS = {
+    ('Andrew F. Moore', 'PIT'): 681097,        # Andrew Moore, 1999-08-11
+    ('Christhian Tortosa', 'PIT'): 665993,     # Cristhian Tortosa, 1998-10-30
+    ('Hunter S. Owen', 'KCR'): 694818,         # Hunter Owen, 2002-01-30
+    ('John Bertrand', 'SFG'): 802609,          # John Michael Bertrand, 1998-02-08
+    ('Kohl Franklin (chc)', 'ARI'): 681673,    # Kohl Franklin, 1999-09-09
+    ('Mike Walsh', 'PIT'): 805315,             # Michael Walsh, 2001-01-17
+    ('Ryan M. Webb', 'CLE'): 669067,           # Ryan Webb, 1999-04-19 (Jacob Webb, 1999-03-23, is another pitcher)
+    ('Zachary Leigh', 'CHC'): 684949,          # Zac Leigh, 1997-11-14
+}
 PITCHER_LABEL = re.compile(r'^(RH|LH)?(SP|RP|P)$')
 # Leaderboard key -> FanGraphs Triple-A column (the official line), as in build_aaa_hitter_quantiles.py.
 OFFICIAL = {'pa': 'PA', 'avg': 'AVG', 'obp': 'OBP', 'slg': 'SLG', 'ops': 'OPS', 'iso': 'ISO', 'babip': 'BABIP', 'wOBA': 'wOBA',
@@ -140,6 +172,53 @@ def unsigned_departures(sheet):
                 out.append({'tab': tab, 'kind': kind, 'date': f'{SEASON}-{int(mo):02d}-{int(da):02d}', 'pos': pos,
                             'name': name.strip(), 'level': (paren or '').strip(), 'raw': cell})
     return out, bad
+
+
+def rule5_players(path, pool_ids, lines):
+    """{mlbId: row dict} for the players of the Rule 5 list who are in a Triple-A pool, and the list rows left out.
+    pool_ids: ids (int) in either pool. lines: {mlbId: official Triple-A line} (name, birth)."""
+    from collections import defaultdict
+    with open(path, encoding='utf-8-sig') as f:
+        rows = list(csv.DictReader(f))
+    need = {'Player', 'Team', 'Pos', 'Age', 'Level', 'Throws'}
+    if not rows or not need <= set(rows[0]):
+        sys.exit(f'{path} is not a Rule 5 list: columns {sorted(need)} are needed. Nothing written.')
+    ref = date.fromtimestamp(os.path.getmtime(path))
+
+    def age_on_ref(birth):
+        y, m, d = (int(x) for x in birth.split('-'))
+        return (ref - date(y, m, d)).days / 365.25
+    cand = defaultdict(list)
+    for mid in pool_ids:
+        ln = lines.get(mid)
+        if ln and ln.get('birth'):
+            cand[B.norm_name(ln['name'])].append(mid)
+    by_id, no_pool, age_off, twice = {}, [], [], []
+    for x in rows:
+        hand = RULE5_IDS.get((x['Player'], x['Team']))
+        if hand is not None:
+            ok = [hand] if hand in pool_ids else []
+            near = ok
+        else:
+            near = cand.get(B.norm_name(x['Player']), [])
+            ok = [m for m in near if abs(age_on_ref(lines[m]['birth']) - float(x['Age'])) < R5_AGE_TOL]
+        if len(ok) != 1:
+            (age_off if near else no_pool).append(x)
+            continue
+        mid = ok[0]
+        if mid in by_id:
+            twice.append(x)
+            continue
+        pos = x['Pos'].strip()
+        is_p = pos in R5_PITCHER_POS
+        by_id[mid] = {'tab': R5_TEAM.get(x['Team'], x['Team']), 'kind': 'Rule 5 eligible', 'date': None, 'pos': pos,
+                      'level': x['Level'].strip(), 'isPitcher': is_p, 'role': pos.split('/')[0] if is_p else None,
+                      'name': x['Player'], 'extra': {'fv': x.get('FV') or None, 'orgRank': int(x['Org Rank']) if x.get('Org Rank') else None,
+                                                     'acquired': x.get('Acquired') or None, 'listThrows': x.get('Throws') or None,
+                                                     'listBats': x.get('Bats') or None}}
+    if twice:
+        sys.exit('Rule 5 list: two rows resolve to one MLB id: ' + ', '.join(x['Player'] for x in twice) + '. Nothing written.')
+    return by_id, rows, no_pool, age_off, ref
 
 
 def grade_new_tab(new_rows):
@@ -254,6 +333,17 @@ def low_is_good(rows, key):
 
 def main():
     args = [a for a in sys.argv[1:] if a != '--retag']
+    r5_path = None
+    if '--rule5' in args:
+        i = args.index('--rule5')
+        if i + 1 >= len(args):
+            sys.exit('--rule5 needs the path of the list (a CSV). Nothing read, nothing written.')
+        r5_path = os.path.expanduser(args[i + 1])
+        if not os.path.exists(r5_path):
+            sys.exit(f'No file at {r5_path}. Nothing read, nothing written.')
+        del args[i:i + 2]
+    elif os.path.exists(R5_COPY):
+        r5_path = R5_COPY
     if len(args) > 1:
         sys.exit(__doc__)
     # Settle the sheet BEFORE any slow read, so a wrong path stops the run at once.
@@ -373,8 +463,6 @@ def main():
                       'grade design change, run this with --retag so both use one model.')
     else:
         print(f're-tagged Stuff+: NO cache at {os.path.relpath(RETAG_CACHE, ROOT)}; every Stuff+ is the pool value. Build it with --retag.')
-    n_retag = 0
-    retag_short = []
     # Pitcher+ replication: the pool's own inputs through score_row must give the pool's stored Pitcher+ before a re-tagged
     # input is trusted.
     pp_base = {k: tuple(v) for k, v in pool_p['pitcherPlusBase'].items()}
@@ -388,80 +476,86 @@ def main():
 
     def base(mid, d):
         b = births.get(mid)
-        return {'mlbId': mid, 'team': d['tab'], 'faDate': d['date'], 'faAge': B.baseball_age(b, SEASON + 1) if b else None, 'sheetPos': d['pos'],
-                'sheetLevel': d['level'] or None, 'faStatus': d['kind']}
+        return dict({'mlbId': mid, 'team': d['tab'], 'faDate': d['date'], 'faAge': B.baseball_age(b, SEASON + 1) if b else None,
+                     'sheetPos': d['pos'], 'sheetLevel': d['level'] or None, 'faStatus': d['kind']}, **(d.get('extra') or {}))
 
-    pitchers, hitters = [], []
-    for mid, d in by_id.items():
-        is_p = bool(PITCHER_LABEL.match(d['pos']))
-        if is_p and str(mid) in pool_p['pitchers']:
-            s = pool_p['pitchers'][str(mid)]
-            row = base(mid, d)
-            row.update(pitcher=s['name'], aaaClub=s['club'], throws=s.get('throws'), count=s.get('count'),
-                       faRole='SP' if d['pos'].endswith('SP') else ('RP' if d['pos'].endswith('RP') else None))
-            ln = lines['pitching'].get(mid) or {}
-            row.update(g=ln.get('gamesPitched') if ln else None, gs=ln.get('gamesStarted') if ln else None,
-                       ip=str(ln['inningsPitched']) if ln.get('inningsPitched') not in (None, '') else None)   # '35.0', as the MLB rows store it
-            for k in P_KEYS:
-                row[k] = s.get(k)
-            for k, src in MLB_RULED.items():
-                row[k] = s.get(src)
-            rt = retag.get(str(mid))
-            if rt and rt['graded'] < RETAG_MIN_COVERAGE * (s.get('count') or 0):
-                retag_short.append(f"{s['name']} ({rt['graded']} of {s.get('count')} pitches graded)")
-                rt = None
-            if rt:
-                row.update(stuffScorePool=row['stuffScore'], stuffScore=rt['stuff'], stuffSource='NEW tab', stuffPitches=rt['graded'])
-                if rt.get('loc') is not None:
-                    row.update(locPlusPool=row['locPlus'], locPlus=rt['loc'])
-                # Pitcher+ on the pool's Triple-A baseline, with the re-tagged grades on the Triple-A scale in place of the pool's
-                if rt.get('stuffAAA') is not None and s.get('xRv100') is not None:
-                    pp = score_row(dict(s, team=s['club'], stuffScore=rt['stuffAAA'],
-                                        locPlus=rt['locAAA'] if rt.get('locAAA') is not None else s.get('locPlus')), pp_base)
-                    row.update(pitcherPlusPool=row['pitcherPlus'], pitcherPlus=pp)
-                n_retag += 1
-            for k in P_KEYS + list(MLB_RULED):
-                v = row.get(k)
-                if v is None or inv_p.get(k) is None:
-                    continue
-                if k in MLB_RULED:
-                    xs, ps = rulers[k]
-                    row[k + '_pctl'] = int(np.floor(np.interp(v, xs, ps) + 0.5))       # already in the shipped direction
-                elif k in quant_p:
-                    p = rank_in_quantiles(quant_p[k], v)
-                    row[k + '_pctl'] = 100 - p if inv_p[k] else p
-            pitchers.append(row)
-        elif not is_p and str(mid) in pool_h:
-            s = pool_h[str(mid)]
-            row = base(mid, d)
-            ln = lines['hitting'].get(mid) or {}
-            row.update(hitter=s['name'], aaaClub=s['club'], position=d['pos'], g=ln.get('gamesPlayed') if ln else None,
-                       nSwings=s.get('nSwings'))
-            for k in H_KEYS:
-                row[k] = s.get(k)
-            official = (fg.get(str(mid)) or {}).get('line')
-            for k, col in OFFICIAL.items():
-                row[k] = official.get(col) if official else s.get(k)
-            row['officialLine'] = 'FanGraphs' if official else 'corpus'
-            for k, src in H_GRADES.items():
-                v = s.get(src)
-                row[k] = v / grade_mean[k] * 100 if v is not None else None
-                row.pop(k + '_pctl', None)
-                if v is not None:
-                    row[k + '_pctl'] = rank_in_quantiles(grade_q[k], v)     # the rank of the pool value: a rescale keeps the order
-            xw_raw = row.get('xwOBA')
-            row['xWRCplus'] = 100 + xw_slope * (xw_raw - xw_lg) if xw_raw is not None else None
-            for k in H_KEYS + list(OFFICIAL):
-                v = row.get(k)
-                if v is None or k not in quant_h or k in ('pa',) or k in H_GRADES:
-                    continue
-                p = rank_in_quantiles(quant_h[k], v)
-                row[k + '_pctl'] = 100 - p if k in HITTER_INVERT_PCTL else p
-            if row.get('xWRCplus') is not None and row.get('xwOBA_pctl') is not None:
-                row['xWRCplus_pctl'] = row['xwOBA_pctl']      # it ranks exactly as xwOBA does
-            hitters.append(row)
-    floor_pctls(pitchers)
-    floor_pctls(hitters)
+    def rows_for(by_id):
+        """(pitcher rows, hitter rows, re-tagged count, pitchers the NEW tab covers too little) for {mlbId: list row}."""
+        n_retag, retag_short = 0, []
+        pitchers, hitters = [], []
+        for mid, d in by_id.items():
+            is_p = d['isPitcher'] if 'isPitcher' in d else bool(PITCHER_LABEL.match(d['pos']))
+            if is_p and str(mid) in pool_p['pitchers']:
+                s = pool_p['pitchers'][str(mid)]
+                row = base(mid, d)
+                row.update(pitcher=s['name'], aaaClub=s['club'], throws=s.get('throws'), count=s.get('count'),
+                           faRole=d['role'] if 'role' in d else ('SP' if d['pos'].endswith('SP') else ('RP' if d['pos'].endswith('RP') else None)))
+                ln = lines['pitching'].get(mid) or {}
+                row.update(g=ln.get('gamesPitched') if ln else None, gs=ln.get('gamesStarted') if ln else None,
+                           ip=str(ln['inningsPitched']) if ln.get('inningsPitched') not in (None, '') else None)   # '35.0', as the MLB rows store it
+                for k in P_KEYS:
+                    row[k] = s.get(k)
+                for k, src in MLB_RULED.items():
+                    row[k] = s.get(src)
+                rt = retag.get(str(mid))
+                if rt and rt['graded'] < RETAG_MIN_COVERAGE * (s.get('count') or 0):
+                    retag_short.append(f"{s['name']} ({rt['graded']} of {s.get('count')} pitches graded)")
+                    rt = None
+                if rt:
+                    row.update(stuffScorePool=row['stuffScore'], stuffScore=rt['stuff'], stuffSource='NEW tab', stuffPitches=rt['graded'])
+                    if rt.get('loc') is not None:
+                        row.update(locPlusPool=row['locPlus'], locPlus=rt['loc'])
+                    # Pitcher+ on the pool's Triple-A baseline, with the re-tagged grades on the Triple-A scale in place of the pool's
+                    if rt.get('stuffAAA') is not None and s.get('xRv100') is not None:
+                        pp = score_row(dict(s, team=s['club'], stuffScore=rt['stuffAAA'],
+                                            locPlus=rt['locAAA'] if rt.get('locAAA') is not None else s.get('locPlus')), pp_base)
+                        row.update(pitcherPlusPool=row['pitcherPlus'], pitcherPlus=pp)
+                    n_retag += 1
+                for k in P_KEYS + list(MLB_RULED):
+                    v = row.get(k)
+                    if v is None or inv_p.get(k) is None:
+                        continue
+                    if k in MLB_RULED:
+                        xs, ps = rulers[k]
+                        row[k + '_pctl'] = int(np.floor(np.interp(v, xs, ps) + 0.5))       # already in the shipped direction
+                    elif k in quant_p:
+                        p = rank_in_quantiles(quant_p[k], v)
+                        row[k + '_pctl'] = 100 - p if inv_p[k] else p
+                pitchers.append(row)
+            elif not is_p and str(mid) in pool_h:
+                s = pool_h[str(mid)]
+                row = base(mid, d)
+                ln = lines['hitting'].get(mid) or {}
+                row.update(hitter=s['name'], aaaClub=s['club'], position=d['pos'], g=ln.get('gamesPlayed') if ln else None,
+                           nSwings=s.get('nSwings'))
+                for k in H_KEYS:
+                    row[k] = s.get(k)
+                official = (fg.get(str(mid)) or {}).get('line')
+                for k, col in OFFICIAL.items():
+                    row[k] = official.get(col) if official else s.get(k)
+                row['officialLine'] = 'FanGraphs' if official else 'corpus'
+                for k, src in H_GRADES.items():
+                    v = s.get(src)
+                    row[k] = v / grade_mean[k] * 100 if v is not None else None
+                    row.pop(k + '_pctl', None)
+                    if v is not None:
+                        row[k + '_pctl'] = rank_in_quantiles(grade_q[k], v)     # the rank of the pool value: a rescale keeps the order
+                xw_raw = row.get('xwOBA')
+                row['xWRCplus'] = 100 + xw_slope * (xw_raw - xw_lg) if xw_raw is not None else None
+                for k in H_KEYS + list(OFFICIAL):
+                    v = row.get(k)
+                    if v is None or k not in quant_h or k in ('pa',) or k in H_GRADES:
+                        continue
+                    p = rank_in_quantiles(quant_h[k], v)
+                    row[k + '_pctl'] = 100 - p if k in HITTER_INVERT_PCTL else p
+                if row.get('xWRCplus') is not None and row.get('xwOBA_pctl') is not None:
+                    row['xWRCplus_pctl'] = row['xwOBA_pctl']      # it ranks exactly as xwOBA does
+                hitters.append(row)
+        floor_pctls(pitchers)
+        floor_pctls(hitters)
+        return pitchers, hitters, n_retag, retag_short
+
+    pitchers, hitters, n_retag, retag_short = rows_for(by_id)
 
     # ---- the Triple-A average row of each tab: ALL of Triple-A, not the players listed
     def wmean(rows, key, wkey):
@@ -510,6 +604,44 @@ def main():
         print(f'   NO ID, left out: {d["tab"]} {d["kind"]} "{d["raw"]}"')
     if bad:
         print(f'   {len(bad)} undated cells have no id and were not read (most are DSL or complex-league releases).')
+
+    # ---- the Rule 5 tabs: the same rows for the players of the Rule 5 list
+    if r5_path is None:
+        print(f'Rule 5: no list (no --rule5 path and no {os.path.relpath(R5_COPY, ROOT)}); {os.path.relpath(OUT_R5, ROOT)} not written.')
+        return
+    all_lines = {**lines['hitting'], **lines['pitching']}
+    pool_ids = {int(k) for k in pool_p['pitchers']} | {int(k) for k in pool_h}
+    r5, r5_rows, no_pool, age_off, r5_ref = rule5_players(r5_path, pool_ids, all_lines)
+    r5_p, r5_h, r5_retag, r5_short = rows_for(r5)
+    # a pitcher on the list must throw with the hand the pool has; a wrong hand is a wrong person
+    wrong = [f"{r['pitcher']} (list {r['listThrows']}, pool {r['throws']})" for r in r5_p if r.get('throws') and r.get('listThrows') and r['throws'] != r['listThrows']]
+    if wrong:
+        sys.exit('Rule 5: throwing hand differs between the list and the pool: ' + '; '.join(wrong) + '. Nothing written for Rule 5.')
+    side = len(r5) - len(r5_p) - len(r5_h)
+    print(f'Rule 5 list ({os.path.basename(r5_path)}, dated {r5_ref.isoformat()}): {len(r5_rows)} players, {len(r5)} matched to a Triple-A pool player '
+          f'({sum(1 for k in RULE5_IDS if RULE5_IDS[k] in r5)} by RULE5_IDS), {len(no_pool)} with no pool player of that name, '
+          f'{len(age_off)} with a pool player of that name and another birth date')
+    print(f'   by the list Level of the {len(no_pool) + len(age_off)} left out: '
+          + ', '.join(f'{lv or "blank"} {n}' for lv, n in sorted(__import__("collections").Counter(x['Level'] for x in no_pool + age_off).items())))
+    for x in age_off:
+        print(f"   NOT the same person (name matches, birth date does not), left out: {x['Player']} ({x['Team']}, {x['Pos']}, age {x['Age']})")
+    if side:
+        print(f'   {side} matched players have no row: a pitcher with no pitcher-pool row, or a position player with no hitter-pool row')
+    if len(r5_p) < 20 or len(r5_h) < 20:
+        sys.exit(f'Rule 5: only {len(r5_p)} pitchers and {len(r5_h)} hitters; the list or the pools are short. Nothing written for Rule 5.')
+    out5 = {'generatedAt': date.today().isoformat(), 'listDate': r5_ref.isoformat(), 'season': SEASON, 'ageSeason': SEASON + 1,
+            'poolBuilt': pool_p['meta']['built'], 'averages': {'pitchers': avg_p, 'hitters': avg_h},
+            'pitchers': sorted(r5_p, key=lambda r: r['mlbId']), 'hitters': sorted(r5_h, key=lambda r: r['mlbId'])}
+    with open(OUT_R5 + '.tmp', 'w') as f:
+        json.dump(out5, f, separators=(',', ':'), ensure_ascii=False)
+    os.replace(OUT_R5 + '.tmp', OUT_R5)
+    if r5_path != R5_COPY:
+        import shutil
+        shutil.copy2(r5_path, R5_COPY)          # copy2 keeps the mtime, which is the list's date
+    print(f're-tagged Stuff+ applied to {r5_retag} of {len(r5_p)} Rule 5 pitchers')
+    if r5_short:
+        print(f'   NOT re-tagged, the NEW tab holds under {RETAG_MIN_COVERAGE:.0%} of the Triple-A season: ' + '; '.join(r5_short))
+    print(f'wrote {os.path.relpath(OUT_R5, ROOT)}: {len(r5_p)} pitchers, {len(r5_h)} hitters ({os.path.getsize(OUT_R5) // 1024} KB)')
 
 
 if __name__ == '__main__':

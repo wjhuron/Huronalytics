@@ -28,10 +28,16 @@
     faPitchers: 'pitchers', faHitters: 'hitters',
     // AAA Free Agents (2026-11-29): rows come final from data/aaa_free_agents.json
     // (AAA_FA_TABS below); they sit in the Free Agents nav section too.
-    faAAAPitchers: 'pitchers', faAAAHitters: 'hitters'
+    faAAAPitchers: 'pitchers', faAAAHitters: 'hitters',
+    // Rule 5 tabs (2026-11-30): the same final-row tabs, from data/rule5_eligible.json.
+    faR5Pitchers: 'pitchers', faR5Hitters: 'hitters'
   };
-  const FA_TABS = { faPitchers: true, faHitters: true, faAAAPitchers: true, faAAAHitters: true };
-  const AAA_FA_TABS = { faAAAPitchers: 'pitchers', faAAAHitters: 'hitters' };
+  const FA_TABS = { faPitchers: true, faHitters: true, faAAAPitchers: true, faAAAHitters: true,
+                    faR5Pitchers: true, faR5Hitters: true };
+  // Tabs whose rows come final from a static file (no aggregation): tab -> which list of the file. The Rule 5 tabs
+  // are AAA tabs in every respect but the file (STATIC_LIST_OF), so they share every AAA_FA_TABS rule.
+  const AAA_FA_TABS = { faAAAPitchers: 'pitchers', faAAAHitters: 'hitters', faR5Pitchers: 'pitchers', faR5Hitters: 'hitters' };
+  const STATIC_LIST_OF = { faAAAPitchers: 'aaaFreeAgents', faAAAHitters: 'aaaFreeAgents', faR5Pitchers: 'rule5', faR5Hitters: 'rule5' };
   // Default minimums of the AAA tabs. A CONVENTION, not an optimum: no sample size separates signal from noise here
   // (on the 2026 Triple-A pool a hitter's xwOBA is half signal at about 200 PA and a pitcher's K-BB% at about 200
   // batters, which would hide half of the list). 5 IP removes 27 of 232 pitchers, 20 of them rehab or short stints of
@@ -45,7 +51,8 @@
     hitterSwingDecisions: 'hitter', hitterBatTracking: 'hitter',
     hitterPitch: 'hitterPitch',
     faPitchers: 'pitcher', faHitters: 'hitter',
-    faAAAPitchers: 'pitcher', faAAAHitters: 'hitter'
+    faAAAPitchers: 'pitcher', faAAAHitters: 'hitter',
+    faR5Pitchers: 'pitcher', faR5Hitters: 'hitter'
   };
 
   const TAB_ROUTE = {
@@ -55,7 +62,8 @@
     hitterSwingDecisions: 'hitters/plate-discipline', hitterBatTracking: 'hitters/bat-tracking',
     hitterPitch: 'hitters/pitch-type',
     faPitchers: 'free-agents/pitchers', faHitters: 'free-agents/hitters',
-    faAAAPitchers: 'free-agents/aaa-pitchers', faAAAHitters: 'free-agents/aaa-hitters'
+    faAAAPitchers: 'free-agents/aaa-pitchers', faAAAHitters: 'free-agents/aaa-hitters',
+    faR5Pitchers: 'free-agents/rule5-pitchers', faR5Hitters: 'free-agents/rule5-hitters'
   };
 
   const ROUTE_TAB = {};
@@ -92,7 +100,9 @@
     faHitters:             { key: 'hpWARtot',   dir: 'desc' },
     // The Statcast grades lead: that is why these tabs are Triple-A only.
     faAAAPitchers:         { key: 'stuffScore', dir: 'desc' },
-    faAAAHitters:          { key: 'xwOBA',      dir: 'desc' }
+    faAAAHitters:          { key: 'xwOBA',      dir: 'desc' },
+    faR5Pitchers:          { key: 'stuffScore', dir: 'desc' },
+    faR5Hitters:           { key: 'xwOBA',      dir: 'desc' }
   };
 
   function defaultSortFor(tab) {
@@ -558,7 +568,7 @@
     // The Free Agents pitcher page carries Min IP AND Min Pitches (per Wally
     // 2026-10-09); Pitchers > Stats keeps Min IP / Min TBF.
     document.getElementById('min-ip-filter-group').style.display =
-      (currentTab === 'pitcherStats' || currentTab === 'faPitchers' || currentTab === 'faAAAPitchers') ? '' : 'none';
+      (currentTab === 'pitcherStats' || currentTab === 'faPitchers' || AAA_FA_TABS[currentTab] === 'pitchers') ? '' : 'none';
     document.getElementById('min-tbf-filter-group').style.display =
       currentTab === 'pitcherStats' ? '' : 'none';
     document.getElementById('min-bip-filter-group').style.display =
@@ -568,7 +578,7 @@
 
     const isPitcherTab = currentTab === 'pitcherStats' || currentTab === 'pitchMetrics' ||
                        currentTab === 'pitcherBattedBall' || currentTab === 'pitcherSwingDecisions' ||
-                       currentTab === 'faPitchers' || currentTab === 'faAAAPitchers';
+                       currentTab === 'faPitchers' || AAA_FA_TABS[currentTab] === 'pitchers';
     document.getElementById('role-filter-group').style.display = isPitcherTab ? '' : 'none';
 
     // Hide Min Pitches on pitcherStats (uses Min IP / Min TBF instead)
@@ -645,8 +655,8 @@
       minCountInput.value = '1';
       // AAA Free Agents open at 5 IP / 50 PA (per Wally 2026-11-29), a screen for rehab stints and cups of coffee, not a
       // reliability gate: AAA_FA_MIN below says what was measured. Both stay adjustable.
-      if (tab === 'faAAAPitchers') minIpInput.value = String(AAA_FA_MIN.ip);
-      if (tab === 'faAAAHitters') minCountInput.value = String(AAA_FA_MIN.pa);
+      if (AAA_FA_TABS[tab] === 'pitchers') minIpInput.value = String(AAA_FA_MIN.ip);
+      if (AAA_FA_TABS[tab] === 'hitters') minCountInput.value = String(AAA_FA_MIN.pa);
     } else if (FA_TABS[prevTab]) {
       statusSel.value = 'all';
       minIpInput.value = 'Q';
@@ -660,8 +670,8 @@
     if (AAA_FA_TABS[currentTab]) vsHandSelect.value = 'all';
     // The Triple-A hitter rows carry no batting side, so the Bats filter has nothing to read there.
     const throwsGroup = throwsSelect.closest('.filter-group');
-    if (throwsGroup) throwsGroup.style.display = currentTab === 'faAAAHitters' ? 'none' : '';
-    if (currentTab === 'faAAAHitters') throwsSelect.value = 'all';
+    if (throwsGroup) throwsGroup.style.display = AAA_FA_TABS[currentTab] === 'hitters' ? 'none' : '';
+    if (AAA_FA_TABS[currentTab] === 'hitters') throwsSelect.value = 'all';
 
     refresh();
     scrollTableToTop();
@@ -687,7 +697,7 @@
     document.getElementById('min-swings-filter-group').style.display =
       (!team && isHitterTab(currentTab) && currentTab !== 'hitterPitch' && currentTab !== 'hitterBattedBall') ? '' : 'none';
     document.getElementById('min-ip-filter-group').style.display =
-      (!team && (currentTab === 'pitcherStats' || currentTab === 'faPitchers' || currentTab === 'faAAAPitchers')) ? '' : 'none';
+      (!team && (currentTab === 'pitcherStats' || currentTab === 'faPitchers' || AAA_FA_TABS[currentTab] === 'pitchers')) ? '' : 'none';
     document.getElementById('min-tbf-filter-group').style.display =
       (!team && currentTab === 'pitcherStats') ? '' : 'none';
     document.getElementById('min-bip-filter-group').style.display =
@@ -1115,7 +1125,7 @@
       // Arsenal (pitchMetrics) qualification is per-pitch-type (>=25 pitches),
       // NOT pitcher-level IP qualification — having thrown 25 of a pitch type
       // is enough for that pitch row to qualify regardless of total IP.
-      minIp: (currentTab === 'pitcherStats' || currentTab === 'faPitchers' || currentTab === 'faAAAPitchers') ? _resolveMinIp() : (isPitcherTab(currentTab) && currentTab !== 'pitchMetrics' && minCountInput.value === 'Q' ? 'Q' : 0),
+      minIp: (currentTab === 'pitcherStats' || currentTab === 'faPitchers' || AAA_FA_TABS[currentTab] === 'pitchers') ? _resolveMinIp() : (isPitcherTab(currentTab) && currentTab !== 'pitchMetrics' && minCountInput.value === 'Q' ? 'Q' : 0),
       minTbf: currentTab === 'pitcherStats' ? (parseInt(minTbfInput.value) || 1) : 0,
       minBip: (currentTab === 'pitcherBattedBall' || currentTab === 'hitterBattedBall') ? (parseInt(minBipInput.value) || 1) : 0,
       minPitcherSwings: currentTab === 'pitcherSwingDecisions' ? (parseInt(minPitcherSwingsInput.value) || 1) : 0,
@@ -1174,8 +1184,10 @@
   // AAA Free Agents tabs: final rows from data/aaa_free_agents.json. Only the simple filters apply (team = the MLB
   // organization he left, throws, role, search, min pitches or PA, min swings); nothing is re-aggregated.
   function refreshAaaFreeAgents(filters) {
-    if (!DataStore.aaaFreeAgents) {
-      DataStore.loadAaaFreeAgents().then(function () { refresh(); }, function (e) {
+    const listKey = STATIC_LIST_OF[currentTab];
+    const list = DataStore[listKey];
+    if (!list) {
+      DataStore.loadStaticList(listKey).then(function () { refresh(); }, function (e) {
         console.error(e);
         Leaderboard.render([], activeColumns(), { teamFilter: filters.team, noLeagueAvg: true });
       });
@@ -1185,7 +1197,7 @@
     const q = (filters.search || '').toLowerCase();
     const plain = function (t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); };
     const qp = plain(q);
-    let data = (DataStore.aaaFreeAgents[pit ? 'pitchers' : 'hitters'] || []).filter(function (r) {
+    let data = (list[pit ? 'pitchers' : 'hitters'] || []).filter(function (r) {
       if (filters.team && filters.team !== 'all' && r.team !== filters.team) return false;
       if (pit && filters.throws && filters.throws !== 'all' && r.throws !== filters.throws) return false;
       if (pit && filters.role && filters.role !== 'all' && r.faRole !== filters.role) return false;
@@ -1217,7 +1229,7 @@
     }
     allData = data;
     // The pinned row is the average of ALL of Triple-A (the builder computes it), not of the players listed.
-    const avgRow = (DataStore.aaaFreeAgents.averages || {})[pit ? 'pitchers' : 'hitters'];
+    const avgRow = (list.averages || {})[pit ? 'pitchers' : 'hitters'];
     Leaderboard.render(data, columns, { teamFilter: filters.team, throws: filters.throws, role: filters.role,
                                         viewMode: 'player', colorAll: true, avgRow: avgRow || null, avgLabel: 'AAA Avg',
                                         noLeagueAvg: !avgRow });
