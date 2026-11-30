@@ -36,7 +36,8 @@ a Rule 5 eligibility list (CSV: Player, Team, Pos, Age, FV, Org Rank, Level, Sig
 Triple-A data in the same pools. Same row format, same rulers, same Triple-A average row; `team` is his organization.
 The list holds no ids, so a player is matched to a pool player by name AND birth date (the list's Age against the
 official line's birth date), then by hand for a spelling the list writes another way (RULE5_IDS). A name with no pool
-player of that age is left out: no Triple-A data, which is the tab's rule.
+player of that age is left out: no Triple-A data, which is the tab's rule. A player who is on a Free Agents tab (the
+MLB list, data/free_agents.json, or a row of the AAA Free Agents tabs) is left out too (per Wally 2026-11-30).
     --rule5 /path/to/rule-5-all.csv   read a new list; with no flag the run uses the last list read
                                       (data/_milb2026/rule5_list.csv), and writes no Rule 5 file when there is none.
 """
@@ -115,7 +116,14 @@ RULE5_IDS = {
     ('Mike Walsh', 'PIT'): 805315,             # Michael Walsh, 2001-01-17
     ('Ryan M. Webb', 'CLE'): 669067,           # Ryan Webb, 1999-04-19 (Jacob Webb, 1999-03-23, is another pitcher)
     ('Zachary Leigh', 'CHC'): 684949,          # Zac Leigh, 1997-11-14
+    # The list's Age is wrong for these two; the birth date is MLB.com's (per Wally 2026-11-30). Each name is one person
+    # in the MLB people feed, on the Triple-A club of the list's organization, with the list's throwing hand.
+    ('Ben Wereski', 'CIN'): 686844,            # MLB.com 1998-06-22 (age 28.4 on the list's date; the list says 29.1); Louisville
+    ('Wilian Bormie', 'TEX'): 693781,          # MLB.com 2001-04-07 (25.6; the list says 23.7); Round Rock
 }
+# Sean Sullivan (PIT, RP, 26.1 on the list) is MLB id 696155, born 2000-10-02, right-handed: 9.2 IP at Double-A and 5.1 at
+# Single-A in 2026, no Triple-A game, so he has no row. The pool's Sean Sullivan (807743, born 2002-07-22, left-handed,
+# Albuquerque) is the pitcher on the White Sox 40-man roster and is not on the list. Checked 2026-11-30, per Wally.
 PITCHER_LABEL = re.compile(r'^(RH|LH)?(SP|RP|P)$')
 # Leaderboard key -> FanGraphs Triple-A column (the official line), as in build_aaa_hitter_quantiles.py.
 OFFICIAL = {'pa': 'PA', 'avg': 'AVG', 'obp': 'OBP', 'slg': 'SLG', 'ops': 'OPS', 'iso': 'ISO', 'babip': 'BABIP', 'wOBA': 'wOBA',
@@ -612,17 +620,24 @@ def main():
     all_lines = {**lines['hitting'], **lines['pitching']}
     pool_ids = {int(k) for k in pool_p['pitchers']} | {int(k) for k in pool_h}
     r5, r5_rows, no_pool, age_off, r5_ref = rule5_players(r5_path, pool_ids, all_lines)
+    # A player on a Free Agents tab is not on the Rule 5 tabs (per Wally 2026-11-30): the offseason sheet has him unsigned.
+    with open(B.OUT) as f:
+        on_fa = {e['mlbId'] for e in json.load(f)['players']}
+    on_fa |= {r['mlbId'] for r in pitchers + hitters}
+    r5_fa = {m: d for m, d in r5.items() if m in on_fa}
+    r5 = {m: d for m, d in r5.items() if m not in on_fa}
     r5_p, r5_h, r5_retag, r5_short = rows_for(r5)
     # a pitcher on the list must throw with the hand the pool has; a wrong hand is a wrong person
     wrong = [f"{r['pitcher']} (list {r['listThrows']}, pool {r['throws']})" for r in r5_p if r.get('throws') and r.get('listThrows') and r['throws'] != r['listThrows']]
     if wrong:
         sys.exit('Rule 5: throwing hand differs between the list and the pool: ' + '; '.join(wrong) + '. Nothing written for Rule 5.')
     side = len(r5) - len(r5_p) - len(r5_h)
-    print(f'Rule 5 list ({os.path.basename(r5_path)}, dated {r5_ref.isoformat()}): {len(r5_rows)} players, {len(r5)} matched to a Triple-A pool player '
-          f'({sum(1 for k in RULE5_IDS if RULE5_IDS[k] in r5)} by RULE5_IDS), {len(no_pool)} with no pool player of that name, '
+    print(f'Rule 5 list ({os.path.basename(r5_path)}, dated {r5_ref.isoformat()}): {len(r5_rows)} players, {len(r5) + len(r5_fa)} matched to a Triple-A pool player '
+          f'({sum(1 for k in RULE5_IDS if RULE5_IDS[k] in r5 or RULE5_IDS[k] in r5_fa)} by RULE5_IDS), {len(no_pool)} with no pool player of that name, '
           f'{len(age_off)} with a pool player of that name and another birth date')
     print(f'   by the list Level of the {len(no_pool) + len(age_off)} left out: '
           + ', '.join(f'{lv or "blank"} {n}' for lv, n in sorted(__import__("collections").Counter(x['Level'] for x in no_pool + age_off).items())))
+    print(f'   {len(r5_fa)} matched players are on a Free Agents tab and were left out: ' + ', '.join(sorted(d['name'] for d in r5_fa.values())))
     for x in age_off:
         print(f"   NOT the same person (name matches, birth date does not), left out: {x['Player']} ({x['Team']}, {x['Pos']}, age {x['Age']})")
     if side:
