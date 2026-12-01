@@ -137,10 +137,6 @@ def main():
             continue
         signed_ids.setdefault(sid, f'{s["name"]}, {s["kind"]} signing with {s["tab"]} on the offseason sheet')
     out_now = {i: w for i, w in signed_ids.items() if i in pool}
-    kept = {i: w for i, w in out_now.items() if i in B.KEEP_UNSIGNED}
-    out_now = {i: w for i, w in out_now.items() if i not in B.KEEP_UNSIGNED}
-    for i, w in kept.items():
-        print(f'  KEPT by Wally although the sheet shows a signing ({w}): {B.KEEP_UNSIGNED[i]}')
     print(f'\nPOOL ({len(pool)} players): {len(out_now)} are signed on the sheet and leave')
     for i, w in sorted(out_now.items(), key=lambda kv: kv[1]):
         print(f'     {i:>7d}  {pool[i]["name"]:<26s} {w}')

@@ -169,15 +169,8 @@ MLBPA_XXB = {
 }
 # Added by hand per Wally 2026-11-02: id -> (name, source). The first 14 have a 2026 MLB row and show no later deal in
 # milb_transactions_master.csv, and the source is their last move there. The last two are his direct picks.
-# Players the offseason sheet shows as signed whom Wally keeps on the list, because the deal is not agreed yet. The sheet
-# sync (scripts/research/projection/fa_offseason_sheet_sync.py) lists them apart and never proposes their removal.
-# Take a player out of here when his deal is final; the next sync then removes him like any other signing.
-KEEP_UNSIGNED = {
-    601713: 'Nick Pivetta: the sheet shows MIL (MLB); deal not agreed yet, per Wally 2026-12-01',
-}
-
 HAND_ADDED = {
-    601713: ('Nick Pivetta', 'fangraphs'),     # removed 2026-11-30 on the sheet's New Team, restored 2026-12-01 (KEEP_UNSIGNED)
+    601713: ('Nick Pivetta', 'fangraphs'),     # removed 2026-11-30 on the sheet's New Team; restored 2026-12-01, the sheet shows him unsigned again
     544150: ('Albert Suárez', 'elected'),
     676480: ('José Barrero', 'elected'),
     623437: ('Justin Topa', 'elected'),
