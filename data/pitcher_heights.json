@@ -1615,6 +1615,7 @@
 "Montgomery, Colson": 75.0,
 "Montgomery, Jordan": 78.0,
 "Montgomery, Mason": 74.0,
+"Moore, Andrew": 75.0,
 "Moore, Christian": 72.0,
 "Moore, Dylan": 73.0,
 "Moore, Matt": 75.0,
@@ -2691,6 +2692,7 @@
 "Zuber, Tyler": 71.0,
 "Zulueta, Yosver": 73.0,
 "Zu\u00f1iga, Guillo": 77.0,
+"Zwack, Nick": 76.0,
 "d'Arnaud, Travis": 72.0,
 "de Geus, Brett": 74.0,
 "deGrom, Jacob": 76.0
@@ -7544,6 +7546,9 @@
 "Montgomery, Mason": [
 682254
 ],
+"Moore, Andrew": [
+681097
+],
 "Moore, Christian": [
 695681
 ],
@@ -10775,6 +10780,9 @@
 "Zu\u00f1iga, Guillo": [
 670871
 ],
+"Zwack, Nick": [
+686873
+],
 "d'Arnaud, Travis": [
 518595
 ],
@@ -10785,6 +10793,6 @@
 594798
 ]
 },
-"league_mean": 73.74,
-"n": 2694
+"league_mean": 73.75,
+"n": 2696
 }
