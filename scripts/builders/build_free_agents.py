@@ -395,6 +395,19 @@ REMOVED = {
     694350: 'Zach Brzykcy, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30 (third read))',
     670097: 'Zack Short, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30 (third read))',
     641793: 'Zack Littell, per Wally 2026-11-30 (TBR MiLB Signings on the offseason sheet, no departure row; per Wally 2026-11-30)',
+    650644: 'Aaron Civale, per Wally 2026-12-01 (Signed on the offseason sheet, read 2026-12-01)',
+    544150: 'Albert Suárez, per Wally 2026-12-01 (Signed on the offseason sheet, read 2026-12-01)',
+    518886: 'Craig Kimbrel, per Wally 2026-12-01 (Signed on the offseason sheet, read 2026-12-01)',
+    605488: 'Jeffrey Springs, per Wally 2026-12-01 (Signed on the offseason sheet, read 2026-12-01)',
+    664774: 'LaMonte Wade Jr., per Wally 2026-12-01 (Signed on the offseason sheet, read 2026-12-01)',
+    664702: 'Myles Straw, per Wally 2026-12-01 (Signed on the offseason sheet, read 2026-12-01)',
+    687287: 'Patrick Monteverde, per Wally 2026-12-01 (Signed on the offseason sheet, read 2026-12-01)',
+    664126: 'Pete Fairbanks, per Wally 2026-12-01 (Signed on the offseason sheet, read 2026-12-01)',
+    545341: 'Randal Grichuk, per Wally 2026-12-01 (Signed on the offseason sheet, read 2026-12-01)',
+    666211: 'Taylor Trammell, per Wally 2026-12-01 (Signed on the offseason sheet, read 2026-12-01)',
+    645302: 'Victor Robles, per Wally 2026-12-01 (Signed on the offseason sheet, read 2026-12-01)',
+    650968: 'Yohel Pozo, per Wally 2026-12-01 (Signed on the offseason sheet, read 2026-12-01)',
+    660162: 'Yoán Moncada, per Wally 2026-12-01 (Signed on the offseason sheet, read 2026-12-01)',
 }
 # Role stated by hand, per Wally 2026-11-28: these pitchers read SP on the Free Agents tab and take the starter hpWAR
 # (scripts/builders/build_hpwar.py reads `role` from the JSON), although under half of their 2026 games were starts. The

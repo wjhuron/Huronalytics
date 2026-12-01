@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-11-30",
+ "generatedAt": "2026-12-01",
  "ageSeason": 2027,
  "statedRoles": {
   "571945": "SP",
@@ -112,15 +112,6 @@
    "age": 38
   },
   {
-   "mlbId": 518886,
-   "name": "Kimbrel, Craig",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 39
-  },
-  {
    "mlbId": 519141,
    "name": "Pomeranz, Drew",
    "sources": [
@@ -211,23 +202,6 @@
    ],
    "fgStatus": "IS_FA",
    "age": 36
-  },
-  {
-   "mlbId": 544150,
-   "name": "Suárez, Albert",
-   "sources": [
-    "elected"
-   ],
-   "age": 37
-  },
-  {
-   "mlbId": 545341,
-   "name": "Grichuk, Randal",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 35
   },
   {
    "mlbId": 547179,
@@ -648,15 +622,6 @@
   {
    "mlbId": 605452,
    "name": "Ross, Joe",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 34
-  },
-  {
-   "mlbId": 605488,
-   "name": "Springs, Jeffrey",
    "sources": [
     "fangraphs"
    ],
@@ -1277,15 +1242,6 @@
    "age": 32
   },
   {
-   "mlbId": 645302,
-   "name": "Robles, Victor",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 30
-  },
-  {
    "mlbId": 646242,
    "name": "Díaz, Jhonathan",
    "sources": [
@@ -1330,30 +1286,12 @@
    "age": 30
   },
   {
-   "mlbId": 650644,
-   "name": "Civale, Aaron",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 32,
-   "role": "SP"
-  },
-  {
    "mlbId": 650859,
    "name": "Rengifo, Luis",
    "sources": [
     "fangraphs"
    ],
    "fgStatus": "IS_FA",
-   "age": 30
-  },
-  {
-   "mlbId": 650968,
-   "name": "Pozo, Yohel",
-   "sources": [
-    "elected"
-   ],
    "age": 30
   },
   {
@@ -1525,15 +1463,6 @@
     "elected"
    ],
    "age": 31
-  },
-  {
-   "mlbId": 660162,
-   "name": "Moncada, Yoán",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 32
   },
   {
    "mlbId": 660761,
@@ -1747,15 +1676,6 @@
    "age": 33
   },
   {
-   "mlbId": 664126,
-   "name": "Fairbanks, Pete",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 33
-  },
-  {
    "mlbId": 664141,
    "name": "Brubaker, JT",
    "sources": [
@@ -1801,15 +1721,6 @@
    "age": 32
   },
   {
-   "mlbId": 664702,
-   "name": "Straw, Myles",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "PROBABLY_FA",
-   "age": 32
-  },
-  {
    "mlbId": 664728,
    "name": "Isbel, Kyle",
    "sources": [
@@ -1824,15 +1735,6 @@
     "elected"
    ],
    "age": 34
-  },
-  {
-   "mlbId": 664774,
-   "name": "Wade Jr., LaMonte",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 33
   },
   {
    "mlbId": 664875,
@@ -1887,14 +1789,6 @@
    "name": "Manoah, Alek",
    "sources": [
     "released"
-   ],
-   "age": 29
-  },
-  {
-   "mlbId": 666211,
-   "name": "Trammell, Taylor",
-   "sources": [
-    "elected"
    ],
    "age": 29
   },
@@ -2687,14 +2581,6 @@
     "elected"
    ],
    "age": 28
-  },
-  {
-   "mlbId": 687287,
-   "name": "Monteverde, Patrick",
-   "sources": [
-    "elected"
-   ],
-   "age": 29
   },
   {
    "mlbId": 687849,
