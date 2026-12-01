@@ -169,7 +169,15 @@ MLBPA_XXB = {
 }
 # Added by hand per Wally 2026-11-02: id -> (name, source). The first 14 have a 2026 MLB row and show no later deal in
 # milb_transactions_master.csv, and the source is their last move there. The last two are his direct picks.
+# Players the offseason sheet shows as signed whom Wally keeps on the list, because the deal is not agreed yet. The sheet
+# sync (scripts/research/projection/fa_offseason_sheet_sync.py) lists them apart and never proposes their removal.
+# Take a player out of here when his deal is final; the next sync then removes him like any other signing.
+KEEP_UNSIGNED = {
+    601713: 'Nick Pivetta: the sheet shows MIL (MLB); deal not agreed yet, per Wally 2026-12-01',
+}
+
 HAND_ADDED = {
+    601713: ('Nick Pivetta', 'fangraphs'),     # removed 2026-11-30 on the sheet's New Team, restored 2026-12-01 (KEEP_UNSIGNED)
     544150: ('Albert Suárez', 'elected'),
     676480: ('José Barrero', 'elected'),
     623437: ('Justin Topa', 'elected'),
@@ -379,7 +387,6 @@ REMOVED = {
     657136: 'Connor Wong, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30 (second read))',
     643396: 'Isiah Kiner-Falefa, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30 (second read))',
     676664: 'JP Sears, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30 (second read))',
-    601713: 'Nick Pivetta, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30 (second read))',
     663559: 'Bailey Falter, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30 (third read))',
     687223: 'Carson Palmquist, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30 (third read))',
     605280: 'Clay Holmes, per Wally 2026-11-30 (New Team on the offseason sheet, read 2026-11-30 (third read))',
@@ -408,6 +415,9 @@ REMOVED = {
     645302: 'Victor Robles, per Wally 2026-12-01 (Signed on the offseason sheet, read 2026-12-01)',
     650968: 'Yohel Pozo, per Wally 2026-12-01 (Signed on the offseason sheet, read 2026-12-01)',
     660162: 'Yoán Moncada, per Wally 2026-12-01 (Signed on the offseason sheet, read 2026-12-01)',
+    657265: 'Peter Strzelecki, per Wally 2026-12-01 (per Wally 2026-12-01; Strzelecki and Eder are in a MiLB Signings column of the offseason sheet)',
+    671109: 'Jake Eder, per Wally 2026-12-01 (per Wally 2026-12-01; Strzelecki and Eder are in a MiLB Signings column of the offseason sheet)',
+    647336: 'Michael Soroka, per Wally 2026-12-01 (per Wally 2026-12-01; Strzelecki and Eder are in a MiLB Signings column of the offseason sheet)',
 }
 # Role stated by hand, per Wally 2026-11-28: these pitchers read SP on the Free Agents tab and take the starter hpWAR
 # (scripts/builders/build_hpwar.py reads `role` from the JSON), although under half of their 2026 games were starts. The

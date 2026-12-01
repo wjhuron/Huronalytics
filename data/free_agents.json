@@ -515,6 +515,14 @@
    "age": 33
   },
   {
+   "mlbId": 601713,
+   "name": "Pivetta, Nick",
+   "sources": [
+    "fangraphs"
+   ],
+   "age": 34
+  },
+  {
    "mlbId": 602104,
    "name": "Urías, Ramón",
    "sources": [
@@ -1258,15 +1266,6 @@
    "age": 30
   },
   {
-   "mlbId": 647336,
-   "name": "Soroka, Michael",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 29
-  },
-  {
    "mlbId": 649966,
    "name": "Urías, Luis",
    "sources": [
@@ -1421,14 +1420,6 @@
    ],
    "fgStatus": "IS_FA",
    "age": 35
-  },
-  {
-   "mlbId": 657265,
-   "name": "Strzelecki, Peter",
-   "sources": [
-    "released"
-   ],
-   "age": 32
   },
   {
    "mlbId": 657424,
@@ -2122,14 +2113,6 @@
    "name": "Kennedy, Buddy",
    "sources": [
     "elected"
-   ],
-   "age": 28
-  },
-  {
-   "mlbId": 671109,
-   "name": "Eder, Jake",
-   "sources": [
-    "released"
    ],
    "age": 28
   },
