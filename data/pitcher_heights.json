@@ -1264,6 +1264,7 @@
 "Kolarek, Adam": 75.0,
 "Kolek, Stephen": 75.0,
 "Kopech, Michael": 75.0,
+"Kopp, Ronan": 79.0,
 "Koss, Christian": 73.0,
 "Kowar, Jackson": 77.0,
 "Kranick, Max": 75.0,
@@ -6493,6 +6494,9 @@
 "Kopech, Michael": [
 656629
 ],
+"Kopp, Ronan": [
+691947
+],
 "Koss, Christian": [
 683766
 ],
@@ -10794,5 +10798,5 @@
 ]
 },
 "league_mean": 73.75,
-"n": 2696
+"n": 2697
 }
