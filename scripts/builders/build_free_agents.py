@@ -416,6 +416,7 @@ REMOVED = {
     607455: 'Anthony Banda, per Wally 2026-12-01 (signed on the offseason sheet, read 2026-12-01)',
     676914: 'Davis Schneider, per Wally 2026-12-01 (signed on the offseason sheet, read 2026-12-01)',
     601713: 'Nick Pivetta, per Wally 2026-12-01 (signed on the offseason sheet, read 2026-12-01)',
+    642759: 'Julian Fernández, per Wally 2026-12-01 (per Wally 2026-12-01; DET MiLB Signings column of the offseason sheet, name-only match)',
 }
 # Role stated by hand, per Wally 2026-11-28: these pitchers read SP on the Free Agents tab and take the starter hpWAR
 # (scripts/builders/build_hpwar.py reads `role` from the JSON), although under half of their 2026 games were starts. The
