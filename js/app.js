@@ -1581,10 +1581,13 @@
       { key: 'velocity', label: 'Velo', format: Utils.formatDecimal(1) },
       { key: 'maxVelo', label: 'Max Velo', format: Utils.formatDecimal(1) },
       { key: 'spinRate', label: 'Spin', format: Utils.formatInt },
-      { key: 'breakTilt', label: 'Tilt', format: function (v) { return v || '--'; } },
       { key: 'indVertBrk', label: 'IVB', format: Utils.formatDecimal(1) },
       { key: 'horzBrk', label: 'HB', format: Utils.formatDecimal(1) },
+      { key: 'strikePct', label: 'Strike%', format: Utils.formatPct },
       { key: 'swStrPct', label: 'Whiff%', format: Utils.formatPct },
+      // Same keys and whole-number format as the pitch leaderboard columns.
+      { key: 'stuffScore', label: 'Stuff+', format: Utils.formatInt },
+      { key: 'locPlus', label: 'Loc+', format: Utils.formatInt },
     ];
 
     const table = document.createElement('table');

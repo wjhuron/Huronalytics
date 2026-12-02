@@ -971,6 +971,7 @@ tbody td.col-compare input[type="checkbox"] {
 /* Panel metrics table */
 .panel-metrics-table {
   margin: 16px 0;
+  overflow-x: auto;   /* 11 pitcher columns: scroll, never clip, in a narrow panel */
 }
 
 .panel-metrics-table table {
@@ -982,7 +983,7 @@ tbody td.col-compare input[type="checkbox"] {
 .panel-metrics-table th {
   background: var(--bg-th);
   color: var(--text-th);
-  padding: 6px 8px;
+  padding: 6px 4px;
   text-align: center;
   font-weight: 600;
   font-size: 11px;
@@ -994,7 +995,7 @@ tbody td.col-compare input[type="checkbox"] {
 .panel-metrics-table th:last-child { border-right: none; }
 
 .panel-metrics-table td {
-  padding: 5px 8px;
+  padding: 5px 4px;
   text-align: center;
   border-bottom: 1px solid var(--border-light);
   font-family: 'IBM Plex Sans', sans-serif;
