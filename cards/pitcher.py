@@ -2331,32 +2331,6 @@ def _social_xwc_pools():
     return pools
 
 
-# hpWAR is a rate per 180 IP for a starter and per 60 IP for a reliever (hpWAR_unit), so the
-# two roles are on different scales: the tile ranks a pitcher inside his own role (2026-11-23,
-# per Wally). The pool is Savant's percentile line, the pool of the card's other tiles.
-_HPWAR_ROLE_POOLS = None
-
-
-def _hpwar_role_pctl(value, unit):
-    """Percentile of an hpWAR among the pool's pitchers with the same hpWAR_unit, or None."""
-    global _HPWAR_ROLE_POOLS
-    if _HPWAR_ROLE_POOLS is None:
-        from pipeline.utils import pctl_pool_rows
-        _d = os.path.dirname(METADATA_PATH)
-        with open(os.path.join(_d, 'pitcher_leaderboard_rs.json')) as f:
-            _rows = json.load(f)
-        with open(METADATA_PATH) as f:
-            _tg = json.load(f).get('teamGamesPlayed')
-        pools = defaultdict(list)
-        for r in pctl_pool_rows(_rows, 'pitcher', _tg, True):
-            if r.get('hpWAR') is not None and r.get('hpWAR_unit'):
-                pools[r['hpWAR_unit']].append(r['hpWAR'])
-        _HPWAR_ROLE_POOLS = {k: sorted(v) for k, v in pools.items()}
-        print("  hpWAR role pools: " + ', '.join(f"{k} {len(v)}" for k, v in sorted(_HPWAR_ROLE_POOLS.items())))
-    pool = _HPWAR_ROLE_POOLS.get(unit) or []
-    return _rank_in_mlb_pool(value, pool) if value is not None and len(pool) >= 30 else None
-
-
 # xRV/100 on the season social table's cell (pitcher x batter hand x type). The NUMBER is the
 # cell's own value. The TINT reads the value shrunk toward the mean of its group (pitcher hand,
 # batter hand, type) by the evidence behind it, n / (n + SOCIAL_XRV_SHRINK_K), and places it on
@@ -2766,16 +2740,10 @@ def render_social_card(config, pitches, output_file):
                     'fc': _tint(prow.get(pctl_key or (key + '_pctl'))),
                     'p': prow.get(pctl_key or (key + '_pctl'))}
 
-        # Three tile groups since 2026-11-17, per Wally: the card shows how he
-        # fared in 2026 AND what he projects to in 2027. 2026 (ERA, hdERA, K%,
-        # BB%, hdWAR), then the grades of what he throws (STUFF+, LOC+), then
-        # 2027 PROJ (hpERA, hpWAR Full). Pitcher+ left the row: hpERA is the
-        # Pitcher+ component set on the ERA scale plus park and hand, so the
-        # two repeat each other. hpWAR is the FULL rate (per 180 IP as a
-        # starter, per 60 as a reliever), not hpWARtot: the card shows what
-        # his arm is worth, and the playing-time projection is a roster
-        # question. Only the 2027 group carries a label; it sits at the far
-        # right, clear of the header line. IP moved to the header on 2026-11-03.
+        # Two tile groups: 2026 (ERA, hdERA, K%, BB%, hdWAR), then the grades
+        # of what he throws (STUFF+, LOC+). A third group, 2027 PROJ (hpERA
+        # and hpWAR), was on the card from 2026-11-17 to 2026-12-01 and left
+        # every card per Wally. IP moved to the header on 2026-11-03.
         #
         # K% and BB% rather than K-BB% and Whiff% (2026-09-01, per Wally, and
         # the data agrees): K% and Whiff% correlate +0.830 across 412 arms at
@@ -2805,7 +2773,6 @@ def render_social_card(config, pitches, output_file):
         # than a clean translation.
         _mid = (('hdERA', 'hdERA') if prow.get('hdERA') is not None
                 else ('xFIP', 'xFIP'))
-        _hu = ''.join(ch for ch in str(prow.get('hpWAR_unit') or '') if ch.isdigit())
         line[0]['g'] = 0
         for g, key, lab, fmt in (
                 (0, _mid[0],      _mid[1],  lambda v: f"{v:.2f}"),
@@ -2813,9 +2780,7 @@ def render_social_card(config, pitches, output_file):
                 (0, 'bbPct',      'BB%',    lambda v: f"{v*100:.1f}%"),
                 (0, 'hWAR',       'hdWAR',  lambda v: f"{v:.1f}"),
                 (1, 'stuffScore', 'STUFF+', lambda v: f"{half_up(v)}"),
-                (1, 'locPlus',    'LOC+',   lambda v: f"{half_up(v)}"),
-                (2, 'hpERA',      'hpERA',  lambda v: f"{v:.2f}"),
-                (2, 'hpWAR',      'hpWAR',  lambda v: f"{v:.1f}")):
+                (1, 'locPlus',    'LOC+',   lambda v: f"{half_up(v)}")):
             cell = _num(key, fmt)
             # Under the AAA ruler the two grades are on the MLB scale, so their tile takes
             # the MLB value tint (gtint), not the AAA percentile (2026-11-23, per Wally).
@@ -2823,26 +2788,13 @@ def render_social_card(config, pitches, output_file):
                 cell['fc'] = gtint(prow[key])
             cell['k'] = lab
             cell['g'] = g
-            if key == 'hpWAR' and prow.get('hpWAR') is not None and prow.get('hpWAR_unit'):
-                # The leaderboard carries no hpWAR percentile; rank inside the role here.
-                cell['p'] = _hpwar_role_pctl(prow['hpWAR'], prow['hpWAR_unit'])
-                cell['fc'] = _tint(cell['p'])
-            if key == 'hpWAR' and _hu:
-                # One line fits under a tile. With the percentile there, the unit joins the key.
-                if _pc_on:
-                    cell['k'] = f"hpWAR/{_hu}"
-                else:
-                    cell['sub'] = f"per {_hu} IP"
-            if key == 'hpERA' and config.get('hp_src'):
-                continue
             line.append(cell)
         # A stat with no value leaves the row, as on an AFL card (2026-11-03, per Wally).
-        # hpWAR is blank on a small-sample row (apply_hpwar), so it leaves too.
         line = [c for c in line if c['v'] != '—']
-        # Nine tiles: '23.2%' touches the edge above 16. 0.026 between groups
-        # is a display convention.
+        # '23.2%' touches the edge above 16 (measured at nine tiles). 0.026
+        # between groups is a display convention.
         tile_row(0.835, 0.052, line, vsize=16, ksize=7.6, ssize=6.2, gap=0.010,
-                 ggap=0.026, glabels={2: '2027 PROJ'})
+                 ggap=0.026)
         _tbl = _spl = True
         mv_top, mv_bot = 0.8175, 0.4355
         # The season plot gives the Stuff+ strip its height back (2026-11-05, per Wally).
