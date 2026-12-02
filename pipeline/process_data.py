@@ -1355,6 +1355,70 @@ class _SkipSeasonOverride(Exception):
     """Sentinel: a season-scoped merge does not apply to a date-window run."""
 
 
+def merge_name_variants(all_pitches, no_pitch_pas, mlb_id_cache):
+    """Rename every row of a player with two spellings to one name, in place.
+    Returns True when any player had two spellings.
+
+    A row is renamed by the id its own (name, team) resolves to, never by the
+    name alone: two players can share a spelling. On 2026-11-28 the cache key
+    'García, Luis|ARI' gave the hitter (671277) the reliever's spelling, and a
+    name-only map then renamed the reliever (472610) too. The next run swapped
+    both players' names.
+    """
+    names_by_id = {}   # mlbId -> set of distinct observed "Last, First" names
+    ids_by_name = {}
+    for cache_key, mid in mlb_id_cache.items():
+        if not mid or '|' not in cache_key:
+            continue
+        name = cache_key.rsplit('|', 1)[0]
+        names_by_id.setdefault(mid, set()).add(name)
+        ids_by_name.setdefault(name, set()).add(mid)
+
+    def row_id(name, team):
+        mid = mlb_id_cache.get(f"{name}|{team}")
+        if not mid and len(ids_by_name.get(name, ())) == 1:
+            mid = next(iter(ids_by_name[name]))   # failed lookup, one candidate
+        return mid
+
+    variants = {mid: names for mid, names in names_by_id.items() if len(names) > 1}
+    if not variants:
+        return False
+    rows = all_pitches + (no_pitch_pas or [])
+    canonical_by_id = {}
+    for mid, names in variants.items():
+        canonical = fetch_canonical_last_first(mid)
+        if canonical not in names:
+            # API name not among the observed spellings (or lookup failed):
+            # keep the variant carrying the most of HIS pitches.
+            counts = {n: 0 for n in names}
+            for p in all_pitches:
+                for who, club in (('Batter', 'BTeam'), ('Pitcher', 'PTeam')):
+                    n = p.get(who)
+                    if n in counts and row_id(n, p.get(club)) == mid:
+                        counts[n] += 1
+            canonical = max(counts, key=counts.get)
+        canonical_by_id[mid] = canonical
+        print(f"  Name-variant merge (id {mid}): "
+              f"{sorted(names)} -> '{canonical}'")
+
+    variant_names = set().union(*variants.values())
+    for p in rows:
+        for who, club in (('Batter', 'BTeam'), ('Pitcher', 'PTeam')):
+            n = p.get(who)
+            if n in variant_names:
+                p[who] = canonical_by_id.get(row_id(n, p.get(club)), n)
+    # Backfill cache so canonical-name lookups resolve for every stint team.
+    # Never replace an id that is already there: it can belong to the other
+    # player who shares the spelling.
+    for cache_key, mid in list(mlb_id_cache.items()):
+        if '|' not in cache_key or mid not in canonical_by_id:
+            continue
+        key = f"{canonical_by_id[mid]}|{cache_key.rsplit('|', 1)[1]}"
+        if not mlb_id_cache.get(key):
+            mlb_id_cache[key] = mid
+    return True
+
+
 def process_game_type(all_pitches, label, mlb_id_cache, mlb_id_cache_path,
                       scoring_only=None, window_mode=False, no_pitch_pas=None):
     """Process a set of pitches into all leaderboard outputs.
@@ -1754,46 +1818,7 @@ def process_game_type(all_pitches, label, mlb_id_cache, mlb_id_cache_path,
     # "Last, First" (lastFirstName), falling back to the most-seen spelling if
     # the API is unreachable. Self-healing: any future variant is caught the
     # same way with no per-player configuration.
-    names_by_id = {}   # mlbId -> set of distinct observed "Last, First" names
-    for cache_key, mid in mlb_id_cache.items():
-        if not mid or '|' not in cache_key:
-            continue
-        names_by_id.setdefault(mid, set()).add(cache_key.rsplit('|', 1)[0])
-    rename_map = {}    # variant name -> canonical name
-    for mid, names in names_by_id.items():
-        if len(names) < 2:
-            continue
-        canonical = fetch_canonical_last_first(mid)
-        if canonical not in names:
-            # API name not among the observed spellings (or lookup failed):
-            # keep the variant carrying the most pitches so nothing is dropped.
-            counts = {n: 0 for n in names}
-            for p in all_pitches:
-                b = p.get('Batter')
-                if b in counts:
-                    counts[b] += 1
-                pit = p.get('Pitcher')
-                if pit in counts:
-                    counts[pit] += 1
-            canonical = max(counts, key=counts.get)
-        for n in names:
-            if n != canonical:
-                rename_map[n] = canonical
-        print(f"  Name-variant merge (id {mid}): "
-              f"{sorted(names)} -> '{canonical}'")
-    if rename_map:
-        for p in all_pitches + (no_pitch_pas or []):
-            if p.get('Batter') in rename_map:
-                p['Batter'] = rename_map[p['Batter']]
-            if p.get('Pitcher') in rename_map:
-                p['Pitcher'] = rename_map[p['Pitcher']]
-        # Backfill cache so canonical-name lookups resolve for every stint team.
-        for cache_key, mid in list(mlb_id_cache.items()):
-            if '|' not in cache_key:
-                continue
-            nm, tm = cache_key.rsplit('|', 1)
-            if nm in rename_map:
-                mlb_id_cache[f"{rename_map[nm]}|{tm}"] = mid
+    if merge_name_variants(all_pitches, no_pitch_pas, mlb_id_cache):
         save_mlb_id_cache(mlb_id_cache, mlb_id_cache_path)
 
     # --- Exclude position players (anyone who threw EP/Eephus) ---
