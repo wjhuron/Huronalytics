@@ -994,8 +994,10 @@ def load_mlb_id_cache():
     return {}
 
 def save_mlb_id_cache(cache):
+    # Same rule and format as pipeline.fetch.save_mlb_id_cache: a failed lookup
+    # (None) is never saved, or no later run would try it again.
     with open(MLB_ID_CACHE_PATH, 'w') as f:
-        json.dump(cache, f)
+        json.dump({k: v for k, v in cache.items() if v is not None}, f, indent=2)
 
 def lookup_mlb_id(player_name, team_abbrev, cache):
     cache_key = f"{player_name}|{team_abbrev}"
@@ -1008,20 +1010,14 @@ def lookup_mlb_id(player_name, team_abbrev, cache):
         req = urllib.request.Request(url, headers={'User-Agent':'Mozilla/5.0'})
         with urllib.request.urlopen(req, timeout=10) as resp:
             data = json.loads(resp.read().decode())
-        team_id = TEAM_ABBREV_TO_ID.get(team_abbrev)
-        people = data.get('people', [])
-        if team_id and people:
-            for person in people:
-                ct = person.get('currentTeam', {})
-                parent = ct.get('parentOrgId') or ct.get('id')
-                if parent == team_id or ct.get('id') == team_id:
-                    cache[cache_key] = person['id']; return person['id']
-        if people:
-            last_name = parts[0] if len(parts) == 2 else player_name.split()[-1]
-            for person in people:
-                if person.get('lastName','').lower() == last_name.lower():
-                    cache[cache_key] = person['id']; return person['id']
-            cache[cache_key] = people[0]['id']; return people[0]['id']
+        # One rule for both writers of the shared cache; no id beats a wrong id.
+        from pipeline.fetch import pick_person_id
+        mlb_id = pick_person_id(data.get('people', []), player_name,
+                                TEAM_ABBREV_TO_ID.get(team_abbrev))
+        if mlb_id:
+            cache[cache_key] = mlb_id
+            return mlb_id
+        print(f"  Warning: MLB ID lookup found no single match for {player_name} ({team_abbrev})")
     except Exception as e:
         print(f"  Warning: MLB ID lookup failed for {player_name}: {e}")
     cache[cache_key] = None

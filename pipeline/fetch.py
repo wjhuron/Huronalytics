@@ -935,6 +935,44 @@ def fetch_canonical_last_first(mlb_id):
     return name
 
 
+def pick_person_id(people, player_name, team_id):
+    """The one id in an MLB people-search result that fits, or None.
+
+    Order: the club itself, then its organization, then any club with the same
+    last name. When a step holds several people, they are narrowed by the exact
+    "Last, First" spelling, then active, then an MLB debut (a filter that nobody
+    passes is skipped); if more than one is left, no id. A wrong id is worse than none:
+    until 2026-12-02 the last step took the first last-name match, and
+    'García, Luis' with a club that matched nobody became the hitter 671277.
+    """
+    def one(group):
+        for keep in (lambda p: p.get('lastFirstName') == player_name,
+                     lambda p: p.get('active'),
+                     lambda p: p.get('mlbDebutDate')):
+            group = [p for p in group if keep(p)] or group
+        return group[0]['id'] if len(group) == 1 else None
+
+    def bare(last):
+        # Sheet names can carry a generational suffix ("Romero Jr.")
+        # that the API's lastName field ("Romero") never does.
+        return re.sub(r'\s+(jr\.?|sr\.?|ii|iii|iv|v)$', '', last or '',
+                      flags=re.IGNORECASE).lower()
+
+    parts = player_name.split(', ')
+    last = bare(parts[0] if len(parts) == 2 else player_name.split()[-1])
+    same_last = [p for p in people if bare(p.get('lastName')) == last]
+    if team_id:
+        # The search is fuzzy ("Eli White" also returns Eli Whiteside), so the
+        # club decides among other surnames only when nobody has this one.
+        pool = same_last or people
+        club = [p for p in pool if (p.get('currentTeam') or {}).get('id') == team_id]
+        org = [p for p in pool if (p.get('currentTeam') or {}).get('parentOrgId') == team_id]
+        for group in (club, org):
+            if group:
+                return one(group)
+    return one(same_last)
+
+
 def lookup_mlb_id(player_name, team_abbrev, mlb_id_cache):
     """Look up MLB player ID using the MLB Stats API, matching by name and team."""
     cache_key = f"{player_name}|{team_abbrev}"
@@ -956,31 +994,13 @@ def lookup_mlb_id(player_name, team_abbrev, mlb_id_cache):
         with urllib.request.urlopen(req, timeout=10) as resp:
             data = json.loads(resp.read().decode())
 
-        team_id = TEAM_ABBREV_TO_ID.get(team_abbrev)
-        people = data.get('people', [])
-
-        if team_id and people:
-            for person in people:
-                ct = person.get('currentTeam', {})
-                parent = ct.get('parentOrgId') or ct.get('id')
-                if parent == team_id or ct.get('id') == team_id:
-                    mlb_id = person['id']
-                    mlb_id_cache[cache_key] = mlb_id
-                    return mlb_id
-
-        if people:
-            last_name = parts[0] if len(parts) == 2 else player_name.split()[-1]
-            # Sheet names can carry a generational suffix ("Romero Jr.")
-            # that the API's lastName field ("Romero") never does.
-            last_name = re.sub(r'\s+(jr\.?|sr\.?|ii|iii|iv|v)$', '', last_name,
-                               flags=re.IGNORECASE)
-            for person in people:
-                if person.get('lastName', '').lower() == last_name.lower():
-                    mlb_id = person['id']
-                    mlb_id_cache[cache_key] = mlb_id
-                    return mlb_id
-            # Do NOT fall back to people[0] — wrong-player matches are worse than no match
-            print(f"  Warning: MLB ID lookup found no team/name match for {player_name} ({team_abbrev})")
+        mlb_id = pick_person_id(data.get('people', []), player_name,
+                                TEAM_ABBREV_TO_ID.get(team_abbrev))
+        if mlb_id:
+            mlb_id_cache[cache_key] = mlb_id
+            return mlb_id
+        print(f"  Warning: MLB ID lookup found no single match for {player_name} "
+              f"({team_abbrev}); add it to MANUAL_MLB_IDS in pipeline/fetch.py if he needs one")
 
     except Exception as e:
         print(f"  Warning: MLB ID lookup failed for {player_name} ({team_abbrev}): {e}")
