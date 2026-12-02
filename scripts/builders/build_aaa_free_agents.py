@@ -1,7 +1,7 @@
 """Build data/aaa_free_agents.json, the rows behind the site's AAA Free Agents tabs (2026-11-29, per Wally).
 
 Who: every player in the three departure columns of the "2026/27 MLB Offseason" sheet (Elected MLB FA/Non-tendered,
-Elected MiLB FA, Released) with NO New Team next to him, who has 2026 Triple-A Statcast data. A player with MLB time is
+Elected MiLB FA, Released) with NO New Team next to him, who has 2026 Triple-A Statcast data, plus SEASON_RELEASED. A player with MLB time is
 kept too: the MLB Free Agents tabs show his MLB numbers, these tabs his Triple-A numbers. The one group left out is the
 players who elected MLB free agency before 2026-11-20 (MLB_FA_KEEP_FROM). `team` on a row is the MLB
 organization he left (the sheet tab), so the site's Team filter works; `aaaClub` is the Triple-A club he played for last. No projection columns (the
@@ -168,6 +168,17 @@ SHEET_IDS = {
     ('SEA', '10/30: RF Victor Robles'): 645302,                # Seattle Mariners, elected 2026-10-29
     ('SFG', '11/2: RHRP Jason Foley (MLB)'): 671345,           # outrighted to Sacramento 2026-10-29; no election in the feed
     ('SFG', '11/2: LF José Ramos (A+)'): 692374,               # Eugene Emeralds, OF
+}
+# Free agents the sheet does not hold, per Wally 2026-12-02: released DURING the season, and the sheet's Released column
+# starts in late September. id -> (name, organization he left, position, release date in the MLB transactions feed). All
+# are in the NEW tab. SIGNED / RETIRED / REMOVED and a sheet row win, so `build_free_agents.py --remove` takes one off.
+SEASON_RELEASED = {
+    658551: ('Junior Fernández', 'MIL', 'RHRP', '2026-07-16'),      # then Sultanes de Monterrey 2026-08-04
+    674944: ('Sean Guenther', 'DET', 'LHRP', '2026-07-31'),
+    678226: ('Daysbel Hernández', 'ATL', 'RHRP', '2026-07-07'),
+    686763: ('Gunner Mayer', 'SEA', 'RHRP', '2026-08-22'),
+    606160: ('Rafael Montero', 'NYY', 'RHRP', '2026-08-10'),
+    686745: ('Zach Peek', 'NYM', 'RHRP', '2026-09-09'),
 }
 P_KEYS = ['tbf', 'era', 'hdERA', 'kPct', 'bbPct', 'kbbPct', 'swStrPct', 'chasePct', 'izWhiffPct', 'xwOBA', 'xwOBAcon', 'hardHitPct',
           'barrelPctAgainst', 'gbPct', 'babip', 'fbVelo', 'extension', 'pitcherPlus', 'xRv100']
@@ -472,6 +483,13 @@ def main():
             n_blocked += 1
             continue
         by_id.setdefault(mid, d)
+    n_rel = 0
+    for mid, (name, org, pos, day) in SEASON_RELEASED.items():
+        if mid in blocked or mid in by_id:
+            continue
+        by_id[mid] = {'tab': org, 'kind': 'released', 'date': day, 'pos': pos, 'name': name, 'level': 'AAA', 'raw': name}
+        n_rel += 1
+    print(f'SEASON_RELEASED: {n_rel} of {len(SEASON_RELEASED)} players added by hand (released during the season)')
     # Players who are not free agents, added by hand (B.LOCKOUT_LIMBO, per Wally 2026-12-02): designated for assignment
     # and held there by the lockout. They are not on the sheet's departure columns, so they have no date; the role comes
     # from the Triple-A line like every other row. A sheet row for the same player wins.

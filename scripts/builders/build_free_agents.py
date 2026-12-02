@@ -478,6 +478,7 @@ LOCKOUT_LIMBO = {
     689225: ('Beau Brieske', 'DET', 'RHP'),
     691907: ('Tsung-Che Cheng', 'DET', 'SS'),
     687765: ('Mitch Spence', 'KCR', 'RHP'),
+    814305: ('Yunior Tur', 'NYM', 'RHP'),         # per Wally 2026-12-02: designated by the Mets 2026-11-25, after the waiver claim from ATH
 }
 LIMBO_SOURCE = 'dfa-limbo'
 ROLE_SP = {
