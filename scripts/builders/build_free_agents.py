@@ -417,12 +417,44 @@ REMOVED = {
     676914: 'Davis Schneider, per Wally 2026-12-01 (signed on the offseason sheet, read 2026-12-01)',
     601713: 'Nick Pivetta, per Wally 2026-12-01 (signed on the offseason sheet, read 2026-12-01)',
     642759: 'Julian Fernández, per Wally 2026-12-01 (per Wally 2026-12-01; DET MiLB Signings column of the offseason sheet, name-only match)',
+    686610: 'Ken Waldichuk, per Wally 2026-12-02 (signed on the offseason sheet, read 2026-12-02)',
 }
 # Role stated by hand, per Wally 2026-11-28: these pitchers read SP on the Free Agents tab and take the starter hpWAR
 # (scripts/builders/build_hpwar.py reads `role` from the JSON), although under half of their 2026 games were starts. The
 # season leaderboard keeps the role from the games played. One home: this dict.
 # A pitcher taken off the list stays here if his projection must stay a starter's (Canning, 2026-11-28): the JSON's top-level
 # `statedRoles` carries every id in this dict, on the list or not, and build_hpwar.py reads that; `role` on a player is the tab label.
+# Players who are NOT free agents, shown on the Free Agents tabs by hand (per Wally 2026-12-02): each was designated for
+# assignment and stays in that state for the length of the lockout. id -> (name, organization, position). The MLB list
+# takes the ones with a 2026 MLB row; scripts/builders/build_aaa_free_agents.py takes the ones with 2026 Triple-A data and
+# reads the organization and position from here. The organization is the club in the MLB people feed on 2026-12-02.
+# SIGNED, RETIRED and REMOVED still win, so `--remove` takes one off both lists.
+LOCKOUT_LIMBO = {
+    666126: ('Carlos Cortes', 'ATH', 'RF'),
+    681909: ('Justin Dean', 'CHC', 'CF'),
+    686678: ('Chase Solesky', 'CIN', 'RHP'),
+    687606: ('Paxton Schultz', 'CIN', 'RHP'),
+    680604: ('Blas Castaño', 'COL', 'RHP'),
+    669724: ('Brenan Hanifee', 'DET', 'RHP'),
+    702352: ('Spencer Bivens', 'KCR', 'RHP'),
+    691947: ('Ronan Kopp', 'LAD', 'LHP'),
+    684049: ('Brandan Bidois', 'MIA', 'RHP'),
+    687721: ('Cameron Weston', 'MIA', 'RHP'),
+    681810: ('Austin Warren', 'NYM', 'RHP'),
+    690440: ('Bradley Hanner', 'NYY', 'RHP'),
+    682997: ('Tyler Callihan', 'PIT', 'LF'),
+    669398: ('Gage Workman', 'SDP', '3B'),
+    693409: ('César Prieto', 'STL', '3B'),
+    663362: ('Matt Waldron', 'WSH', 'RHP'),
+    697812: ('Joe Rock', 'ATH', 'LHP'),
+    691548: ('Rolddy Muñoz', 'ATL', 'RHP'),
+    686551: ('Christian Cairo', 'TOR', 'SS'),
+    804556: ('Braden Nett', 'BAL', 'RHP'),
+    689225: ('Beau Brieske', 'DET', 'RHP'),
+    691907: ('Tsung-Che Cheng', 'DET', 'SS'),
+    687765: ('Mitch Spence', 'KCR', 'RHP'),
+}
+LIMBO_SOURCE = 'dfa-limbo'
 ROLE_SP = {
     650644: 'Aaron Civale',
     615698: 'Cal Quantrill',
@@ -621,6 +653,20 @@ def write_out(players):
     return no_birth
 
 
+def limbo_for_mlb_list(idx):
+    """[(id, name)] of the LOCKOUT_LIMBO players the MLB list takes: a 2026 MLB row, and no later decision against him.
+    A player with no MLB row is named and left off; he can still be on the AAA tabs."""
+    out = []
+    for mid, (name, _org, _pos) in LOCKOUT_LIMBO.items():
+        if mid in SIGNED or mid in RETIRED or mid in REMOVED:
+            continue
+        if mid not in idx:
+            print(f'LOCKOUT_LIMBO {name} ({mid}) has no 2026 MLB row; he is not on the MLB list.')
+            continue
+        out.append((mid, name))
+    return out
+
+
 def overrides_only():
     """Apply SIGNED, RETIRED, REMOVED, MLBPA_XXB and HAND_ADDED to the current JSON, reading no source list."""
     idx, _by_name = mlb_index()
@@ -644,6 +690,10 @@ def overrides_only():
         if mid not in players:
             players[mid] = {'mlbId': mid, 'name': idx[mid]['name'], 'sources': [source]}
             print(f'added {idx[mid]["name"]} ({mid}, {source})')
+    for mid, name in limbo_for_mlb_list(idx):
+        if mid not in players:
+            players[mid] = {'mlbId': mid, 'name': idx[mid]['name'], 'sources': [LIMBO_SOURCE]}
+            print(f'added {idx[mid]["name"]} ({mid}, {LIMBO_SOURCE})')
     no_birth = write_out(players)
     print(f'Wrote {len(players)} players (was {n0}), {no_birth} without a birth date')
 
@@ -813,6 +863,8 @@ def main():
         if mid not in idx:
             sys.exit(f'HAND_ADDED {name} ({mid}) has no 2026 MLB row; nothing written.')
         add(mid, source)
+    for mid, name in limbo_for_mlb_list(idx):
+        add(mid, LIMBO_SOURCE)
     no_birth = write_out(players)
 
     print(f'FanGraphs: {len(fg)} rows, {n_fg_excl} excluded as NOT_HAPPENING / PROBABLY_NOT_FA')

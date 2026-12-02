@@ -28,6 +28,7 @@ const DataStore = {
   // promise rejects; the caller resets the control rather than showing
   // every player under a "Free Agents" label.
   freeAgentIds: null,
+  freeAgentNotFa: null,
   freeAgentInfo: null,
 
   // Free-agent hitter correction. A hitter who reached free agency comes in
@@ -46,6 +47,9 @@ const DataStore = {
     for (var i = 0; i < rows.length; i++) {
       var r = rows[i];
       if (r._faAdj != null || ids[r.mlbId] !== true || r.hpWAR_unit == null) continue;
+      // A player shown on the tab by hand who is NOT a free agent (LOCKOUT_LIMBO
+      // in build_free_agents.py, source 'dfa-limbo') takes no correction.
+      if (this.freeAgentNotFa && this.freeAgentNotFa[r.mlbId]) continue;
       if (r.hpWAR != null) r.hpWAR = Math.round((r.hpWAR + adj) * 100) / 100;
       if (r.hpWARtot != null && r.hpWAR_pt != null) r.hpWARtot = Math.round((r.hpWARtot + adj * r.hpWAR_pt / 600) * 100) / 100;
       r._faAdj = adj;
@@ -112,12 +116,14 @@ const DataStore = {
       if (!resp.ok) throw new Error('Free-agent list fetch failed: HTTP ' + resp.status);
       return resp.json();
     }).then(function (d) {
-      var ids = {}, info = {};
+      var ids = {}, info = {}, notFa = {};
       (d.players || []).forEach(function (p) {
         ids[p.mlbId] = true;
+        if ((p.sources || []).indexOf('dfa-limbo') !== -1) notFa[p.mlbId] = true;
         info[p.mlbId] = { age: p.age, sources: p.sources || [], fgStatus: p.fgStatus || null, role: p.role || null };
       });
       self.freeAgentIds = ids;
+      self.freeAgentNotFa = notFa;
       // Per-player age (in ageSeason) and list sources, for the hidden Free
       // Agents tabs (app.js FA_TABS).
       self.freeAgentInfo = info;

@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-01",
+ "generatedAt": "2026-12-02",
  "ageSeason": 2027,
  "statedRoles": {
   "571945": "SP",
@@ -1463,6 +1463,14 @@
    "age": 33
   },
   {
+   "mlbId": 663362,
+   "name": "Waldron, Matt",
+   "sources": [
+    "dfa-limbo"
+   ],
+   "age": 30
+  },
+  {
    "mlbId": 663423,
    "name": "Thornton, Trent",
    "sources": [
@@ -1735,6 +1743,14 @@
    "age": 28
   },
   {
+   "mlbId": 666126,
+   "name": "Cortes, Carlos",
+   "sources": [
+    "dfa-limbo"
+   ],
+   "age": 30
+  },
+  {
    "mlbId": 666163,
    "name": "Rortvedt, Ben",
    "sources": [
@@ -1976,6 +1992,14 @@
    "age": 27
   },
   {
+   "mlbId": 669398,
+   "name": "Workman, Gage",
+   "sources": [
+    "dfa-limbo"
+   ],
+   "age": 27
+  },
+  {
    "mlbId": 669717,
    "name": "Wilson, Will",
    "sources": [
@@ -1991,6 +2015,14 @@
    ],
    "fgStatus": "IS_FA",
    "age": 31
+  },
+  {
+   "mlbId": 669724,
+   "name": "Hanifee, Brenan",
+   "sources": [
+    "dfa-limbo"
+   ],
+   "age": 29
   },
   {
    "mlbId": 669899,
@@ -2365,6 +2397,14 @@
    "age": 30
   },
   {
+   "mlbId": 680604,
+   "name": "Castaño, Blas",
+   "sources": [
+    "dfa-limbo"
+   ],
+   "age": 28
+  },
+  {
    "mlbId": 680686,
    "name": "Gray, Josiah",
    "sources": [
@@ -2421,6 +2461,22 @@
    "age": 31
   },
   {
+   "mlbId": 681810,
+   "name": "Warren, Austin",
+   "sources": [
+    "dfa-limbo"
+   ],
+   "age": 31
+  },
+  {
+   "mlbId": 681909,
+   "name": "Dean, Justin",
+   "sources": [
+    "dfa-limbo"
+   ],
+   "age": 30
+  },
+  {
    "mlbId": 682445,
    "name": "Gonzalez, Domingo",
    "sources": [
@@ -2443,6 +2499,14 @@
     "elected"
    ],
    "age": 26
+  },
+  {
+   "mlbId": 682997,
+   "name": "Callihan, Tyler",
+   "sources": [
+    "dfa-limbo"
+   ],
+   "age": 27
   },
   {
    "mlbId": 683021,
@@ -2469,6 +2533,14 @@
    "age": 30
   },
   {
+   "mlbId": 684049,
+   "name": "Bidois, Brandan",
+   "sources": [
+    "dfa-limbo"
+   ],
+   "age": 26
+  },
+  {
    "mlbId": 685005,
    "name": "Roa, Christian",
    "sources": [
@@ -2485,10 +2557,10 @@
    "age": 29
   },
   {
-   "mlbId": 686610,
-   "name": "Waldichuk, Ken",
+   "mlbId": 686678,
+   "name": "Solesky, Chase",
    "sources": [
-    "elected"
+    "dfa-limbo"
    ],
    "age": 29
   },
@@ -2517,6 +2589,30 @@
    "age": 28
   },
   {
+   "mlbId": 687606,
+   "name": "Schultz, Paxton",
+   "sources": [
+    "dfa-limbo"
+   ],
+   "age": 29
+  },
+  {
+   "mlbId": 687721,
+   "name": "Weston, Cameron",
+   "sources": [
+    "dfa-limbo"
+   ],
+   "age": 26
+  },
+  {
+   "mlbId": 687765,
+   "name": "Spence, Mitch",
+   "sources": [
+    "dfa-limbo"
+   ],
+   "age": 29
+  },
+  {
    "mlbId": 687849,
    "name": "Kent, Zak",
    "sources": [
@@ -2533,12 +2629,44 @@
    "age": 31
   },
   {
+   "mlbId": 689225,
+   "name": "Brieske, Beau",
+   "sources": [
+    "dfa-limbo"
+   ],
+   "age": 29
+  },
+  {
    "mlbId": 689520,
    "name": "Laweryson, Cody",
    "sources": [
     "elected"
    ],
    "age": 29
+  },
+  {
+   "mlbId": 690440,
+   "name": "Hanner, Bradley",
+   "sources": [
+    "dfa-limbo"
+   ],
+   "age": 28
+  },
+  {
+   "mlbId": 691548,
+   "name": "Muñoz, Rolddy",
+   "sources": [
+    "dfa-limbo"
+   ],
+   "age": 27
+  },
+  {
+   "mlbId": 691907,
+   "name": "Cheng, Tsung-Che",
+   "sources": [
+    "dfa-limbo"
+   ],
+   "age": 25
   },
   {
    "mlbId": 693306,
@@ -2557,12 +2685,36 @@
    "age": 28
   },
   {
+   "mlbId": 693409,
+   "name": "Prieto, César",
+   "sources": [
+    "dfa-limbo"
+   ],
+   "age": 28
+  },
+  {
    "mlbId": 694363,
    "name": "Shuster, Jared",
    "sources": [
     "elected"
    ],
    "age": 28
+  },
+  {
+   "mlbId": 697812,
+   "name": "Rock, Joe",
+   "sources": [
+    "dfa-limbo"
+   ],
+   "age": 26
+  },
+  {
+   "mlbId": 702352,
+   "name": "Bivens, Spencer",
+   "sources": [
+    "dfa-limbo"
+   ],
+   "age": 33
   },
   {
    "mlbId": 808970,

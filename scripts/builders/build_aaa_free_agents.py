@@ -93,6 +93,13 @@ RETAG_FORMAT = 3
 # because a pitcher's fastball reference comes from his own rows on that tab. A pitcher on two tabs takes the LAST tab in
 # RETAG_TAB_ORDER; the run names him.
 RETAG_TAB_ORDER = ('NEW', 'R5')
+# A pitcher whose hand-made pitch types are in the Rochester tabs (ROC and AAA) and not in a scratch tab (per Wally
+# 2026-12-02: Paxton Schultz). {tab label: {mlbId: sheet name}}. Only these pitchers are read from those tabs, each is
+# graded like a scratch-tab pitcher, and a scratch tab wins when he is on both. A pitcher whose Triple-A season was with
+# another club (Matt Waldron, El Paso) has no rows there: his Triple-A pitch types are the corpus ones and he keeps
+# the pool value.
+RETAG_TEAM_TABS = {'ROC': {'687606': 'Schultz, Paxton'}}
+RETAG_SOURCES = tuple(RETAG_TEAM_TABS) + RETAG_TAB_ORDER      # later wins
 # The last offseason sheet this builder read, kept so a run with no sheet path (a --retag, a pool rebuild) uses the same
 # sheet. Give a path again whenever the sheet changed.
 # A re-tagged grade is used only when the graded NEW pitches cover at least this share of the pitcher's Triple-A season.
@@ -352,6 +359,24 @@ def refresh_retag_cache():
                      'A pitch is listed twice or under the wrong game. The cache is NOT rewritten.')
         tabs[tab] = got
         notes.append(f'{tab} tab read: {len(rows)} rows, {len(got)} pitchers and {n} Triple-A regular-season pitches graded here ({ns} with a Stuff+)')
+    from pipeline.fetch import DIVISION_WORKBOOK_IDS, EXTRA_TABS_WORKBOOK, _gspread_client, read_pitches_from_sheet
+    for label, want in RETAG_TEAM_TABS.items():
+        rows = [p for p in read_pitches_from_sheet(_gspread_client(), DIVISION_WORKBOOK_IDS[EXTRA_TABS_WORKBOOK], only_tabs={'ROC', 'AAA'})
+                if p.get('Pitcher') in set(want.values())]
+        for p in rows:                       # tagged as read_scratch_tab_pitches tags a scratch row
+            p['_source'] = 'NEW'
+            p['_sheetPTeam'] = p.get('PTeam')
+            p['PTeam'] = 'NEW'
+        got = {m: e for m, e in grade_new_tab(rows, label).items() if m in want}
+        lost = [n for m, n in want.items() if m not in got]
+        if lost:
+            sys.exit(f'RETAG_TEAM_TABS: no Triple-A regular-season pitch in the ROC / AAA tabs for {lost}. The cache is NOT rewritten.')
+        over = [(v['name'], v['n'], pool[m]['count']) for m, v in got.items() if m in pool and v['n'] > pool[m]['count']]
+        if over:
+            sys.exit(f'RETAG_TEAM_TABS: more pitches in the ROC / AAA tabs than the season holds (name, tabs, season): {over}. The cache is NOT rewritten.')
+        tabs[label] = got
+        notes.append(f'{label} / AAA tabs read for {len(want)} named pitchers: ' + ', '.join(
+            f"{e['name']} {e['n']} pitches ({sum(1 for x in e['g'] if x[1] is not None)} with a Stuff+)" for e in got.values()))
     with open(RETAG_CACHE + '.tmp', 'w') as f:
         json.dump({'format': RETAG_FORMAT, 'read': date.today().isoformat(), 'tabs': tabs}, f, ensure_ascii=False)
     os.replace(RETAG_CACHE + '.tmp', RETAG_CACHE)
@@ -363,7 +388,7 @@ def refresh_retag_cache():
 def merged_retag(tabs):
     """One {mlbId: grades} from the cache's per-tab grades; a pitcher on two tabs takes the last tab of RETAG_TAB_ORDER."""
     out, src = {}, {}
-    for tab in RETAG_TAB_ORDER:
+    for tab in RETAG_SOURCES:
         for mid, e in (tabs.get(tab) or {}).items():
             if mid in out:
                 print(f"   re-tag: {e['name']} is on the {src[mid]} and {tab} tabs; the {tab} tab is used ({e['n']} pitches against {out[mid]['n']})")
@@ -447,6 +472,17 @@ def main():
             n_blocked += 1
             continue
         by_id.setdefault(mid, d)
+    # Players who are not free agents, added by hand (B.LOCKOUT_LIMBO, per Wally 2026-12-02): designated for assignment
+    # and held there by the lockout. They are not on the sheet's departure columns, so they have no date; the role comes
+    # from the Triple-A line like every other row. A sheet row for the same player wins.
+    n_limbo = 0
+    for mid, (name, org, pos) in B.LOCKOUT_LIMBO.items():
+        if mid in blocked or mid in by_id:
+            continue
+        by_id[mid] = {'tab': org, 'kind': 'DFA (lockout)', 'date': None, 'pos': pos, 'name': name, 'level': '',
+                      'raw': name, 'isPitcher': pos in ('RHP', 'LHP'), 'role': None}
+        n_limbo += 1
+    print(f'LOCKOUT_LIMBO: {n_limbo} of {len(B.LOCKOUT_LIMBO)} players added by hand (not free agents)')
     print(f'sheet: {len(deps)} unsigned departures, {n_mlb_fa} left out (elected MLB free agency before {MLB_FA_KEEP_FROM}), '
           f'{len(by_id)} players with an id, {len(no_id)} with no id, '
           f'{n_hand} of them by SHEET_IDS, {n_blocked} held out by SIGNED / RETIRED / REMOVED, {len(bad)} undated cells not read')
@@ -538,7 +574,7 @@ def main():
             _merged, retag_src = merged_retag(_rt['tabs'])
             retag = retag_means(_merged, pool_p['shift'])
             print(f"re-tagged Stuff+: cache of {len(retag)} pitchers ("
-                  + ', '.join(f"{t} tab {sum(1 for m in retag if retag_src[m] == t)}" for t in RETAG_TAB_ORDER)
+                  + ', '.join(f"{t} tab {sum(1 for m in retag if retag_src[m] == t)}" for t in RETAG_SOURCES)
                   + f"), graded here on {_rt['read']} (refresh with --retag)")
             if _rt['read'] < pool_p['meta']['built']:
                 print(f"   WARNING: the cache ({_rt['read']}) is older than the pool ({pool_p['meta']['built']}). After a retrain or a "
@@ -709,6 +745,10 @@ def main():
               + '; '.join(retag_short) + '. They keep the pool value.')
     print(f'wrote {os.path.relpath(OUT, ROOT)}: {len(pitchers)} pitchers, {len(hitters)} hitters '
           f'({n_fg} hitters on the FanGraphs Triple-A line, {len(hitters) - n_fg} on the corpus line; {os.path.getsize(OUT) // 1024} KB)')
+    _got = {r['mlbId'] for r in pitchers + hitters}
+    for mid, (name, _org, _pos) in B.LOCKOUT_LIMBO.items():
+        if mid not in blocked and mid not in _got:
+            print(f'   LOCKOUT_LIMBO {name} ({mid}) has no Triple-A pool row; he is not on the AAA tabs.')
     for d in no_id:
         print(f'   NO ID, left out: {d["tab"]} {d["kind"]} "{d["raw"]}"')
     if bad:
