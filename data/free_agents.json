@@ -160,14 +160,6 @@
    "age": 37
   },
   {
-   "mlbId": 543238,
-   "name": "Gose, Anthony",
-   "sources": [
-    "elected"
-   ],
-   "age": 36
-  },
-  {
    "mlbId": 543309,
    "name": "Higashioka, Kyle",
    "sources": [
@@ -211,14 +203,6 @@
    ],
    "fgStatus": "IS_FA",
    "age": 35
-  },
-  {
-   "mlbId": 547184,
-   "name": "Kelly, Michael",
-   "sources": [
-    "released"
-   ],
-   "age": 34
   },
   {
    "mlbId": 548384,
@@ -701,15 +685,6 @@
    "age": 34
   },
   {
-   "mlbId": 608032,
-   "name": "Estévez, Carlos",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 34
-  },
-  {
    "mlbId": 608337,
    "name": "Giolito, Lucas",
    "sources": [
@@ -761,15 +736,6 @@
    ],
    "fgStatus": "IS_FA",
    "age": 32
-  },
-  {
-   "mlbId": 608650,
-   "name": "Enns, Dietrich",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 36
   },
   {
    "mlbId": 608701,
@@ -947,14 +913,6 @@
     "released"
    ],
    "age": 32
-  },
-  {
-   "mlbId": 623381,
-   "name": "Pannone, Thomas",
-   "sources": [
-    "elected"
-   ],
-   "age": 33
   },
   {
    "mlbId": 623437,
@@ -1260,15 +1218,6 @@
    "age": 30
   },
   {
-   "mlbId": 650859,
-   "name": "Rengifo, Luis",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 30
-  },
-  {
    "mlbId": 656222,
    "name": "Beeks, Jalen",
    "sources": [
@@ -1310,14 +1259,6 @@
     "elected"
    ],
    "age": 33
-  },
-  {
-   "mlbId": 656484,
-   "name": "Gray, Tristan",
-   "sources": [
-    "elected"
-   ],
-   "age": 31
   },
   {
    "mlbId": 656555,
@@ -1703,36 +1644,12 @@
    "age": 30
   },
   {
-   "mlbId": 664731,
-   "name": "Higgins, P.J.",
-   "sources": [
-    "elected"
-   ],
-   "age": 34
-  },
-  {
-   "mlbId": 664875,
-   "name": "Lawrence, Justin",
-   "sources": [
-    "elected"
-   ],
-   "age": 32
-  },
-  {
    "mlbId": 665506,
    "name": "Pache, Cristian",
    "sources": [
     "elected"
    ],
    "age": 28
-  },
-  {
-   "mlbId": 665856,
-   "name": "Camargo, Jair",
-   "sources": [
-    "elected"
-   ],
-   "age": 27
   },
   {
    "mlbId": 665861,
@@ -1960,14 +1877,6 @@
    "age": 32
   },
   {
-   "mlbId": 669310,
-   "name": "Van Eyk, CJ",
-   "sources": [
-    "elected"
-   ],
-   "age": 28
-  },
-  {
    "mlbId": 669357,
    "name": "Gorman, Nolan",
    "sources": [
@@ -2050,22 +1959,6 @@
    "age": 32
   },
   {
-   "mlbId": 670090,
-   "name": "Mills, Wyatt",
-   "sources": [
-    "released"
-   ],
-   "age": 32
-  },
-  {
-   "mlbId": 670156,
-   "name": "Mastrobuoni, Miles",
-   "sources": [
-    "elected"
-   ],
-   "age": 31
-  },
-  {
    "mlbId": 670167,
    "name": "Schreiber, John",
    "sources": [
@@ -2083,14 +1976,6 @@
    "age": 29
   },
   {
-   "mlbId": 670770,
-   "name": "Friedl, TJ",
-   "sources": [
-    "elected"
-   ],
-   "age": 31
-  },
-  {
    "mlbId": 670871,
    "name": "Zuñiga, Guillo",
    "sources": [
@@ -2106,14 +1991,6 @@
    ],
    "fgStatus": "IS_FA",
    "age": 34
-  },
-  {
-   "mlbId": 671083,
-   "name": "Kennedy, Buddy",
-   "sources": [
-    "elected"
-   ],
-   "age": 28
   },
   {
    "mlbId": 671131,
@@ -2148,14 +2025,6 @@
    "age": 31
   },
   {
-   "mlbId": 671655,
-   "name": "Valera, George",
-   "sources": [
-    "elected"
-   ],
-   "age": 26
-  },
-  {
    "mlbId": 672279,
    "name": "Siani, Michael",
    "sources": [
@@ -2186,14 +2055,6 @@
     "elected"
    ],
    "age": 30
-  },
-  {
-   "mlbId": 672642,
-   "name": "Berroa, Steward",
-   "sources": [
-    "elected"
-   ],
-   "age": 28
   },
   {
    "mlbId": 672820,
@@ -2236,14 +2097,6 @@
    "age": 30
   },
   {
-   "mlbId": 675659,
-   "name": "Jones, Greg",
-   "sources": [
-    "elected"
-   ],
-   "age": 29
-  },
-  {
    "mlbId": 675916,
    "name": "Karinchak, James",
    "sources": [
@@ -2276,28 +2129,12 @@
    "age": 29
   },
   {
-   "mlbId": 676568,
-   "name": "Vanasco, Ricky",
-   "sources": [
-    "elected"
-   ],
-   "age": 28
-  },
-  {
    "mlbId": 676571,
    "name": "Poulin, PJ",
    "sources": [
     "elected"
    ],
    "age": 30
-  },
-  {
-   "mlbId": 676604,
-   "name": "Zuber, Tyler",
-   "sources": [
-    "elected"
-   ],
-   "age": 32
   },
   {
    "mlbId": 676694,
@@ -2330,22 +2167,6 @@
     "released"
    ],
    "age": 28
-  },
-  {
-   "mlbId": 677060,
-   "name": "Stevens, Chad",
-   "sources": [
-    "elected"
-   ],
-   "age": 28
-  },
-  {
-   "mlbId": 677870,
-   "name": "Jiménez, Leo",
-   "sources": [
-    "released"
-   ],
-   "age": 26
   },
   {
    "mlbId": 677950,
@@ -2493,14 +2314,6 @@
    "age": 25
   },
   {
-   "mlbId": 682769,
-   "name": "Castellano, Eiberson",
-   "sources": [
-    "elected"
-   ],
-   "age": 26
-  },
-  {
    "mlbId": 682997,
    "name": "Callihan, Tyler",
    "sources": [
@@ -2525,14 +2338,6 @@
    "age": 25
   },
   {
-   "mlbId": 683232,
-   "name": "Mears, Nick",
-   "sources": [
-    "elected"
-   ],
-   "age": 30
-  },
-  {
    "mlbId": 684049,
    "name": "Bidois, Brandan",
    "sources": [
@@ -2547,14 +2352,6 @@
     "elected"
    ],
    "age": 28
-  },
-  {
-   "mlbId": 686554,
-   "name": "Dunn, Oliver",
-   "sources": [
-    "elected"
-   ],
-   "age": 29
   },
   {
    "mlbId": 686678,
