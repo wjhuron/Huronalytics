@@ -515,14 +515,6 @@
    "age": 33
   },
   {
-   "mlbId": 601713,
-   "name": "Pivetta, Nick",
-   "sources": [
-    "fangraphs"
-   ],
-   "age": 34
-  },
-  {
    "mlbId": 602104,
    "name": "Urías, Ramón",
    "sources": [
@@ -688,15 +680,6 @@
    "fgStatus": "IS_FA",
    "age": 34,
    "role": "SP"
-  },
-  {
-   "mlbId": 607455,
-   "name": "Banda, Anthony",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 33
   },
   {
    "mlbId": 607481,
@@ -2315,14 +2298,6 @@
     "elected"
    ],
    "age": 32
-  },
-  {
-   "mlbId": 676914,
-   "name": "Schneider, Davis",
-   "sources": [
-    "elected"
-   ],
-   "age": 28
   },
   {
    "mlbId": 677008,

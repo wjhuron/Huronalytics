@@ -413,6 +413,9 @@ REMOVED = {
     647336: 'Michael Soroka, per Wally 2026-12-01 (per Wally 2026-12-01; Strzelecki and Eder are in a MiLB Signings column of the offseason sheet)',
     669145: 'Bruce Zimmermann, per Wally 2026-12-01 (per Wally 2026-12-01; Zimmermann is in the COL MiLB Signings column of the offseason sheet)',
     681799: 'Ethan Roberts, per Wally 2026-12-01 (per Wally 2026-12-01; Zimmermann is in the COL MiLB Signings column of the offseason sheet)',
+    607455: 'Anthony Banda, per Wally 2026-12-01 (signed on the offseason sheet, read 2026-12-01)',
+    676914: 'Davis Schneider, per Wally 2026-12-01 (signed on the offseason sheet, read 2026-12-01)',
+    601713: 'Nick Pivetta, per Wally 2026-12-01 (signed on the offseason sheet, read 2026-12-01)',
 }
 # Role stated by hand, per Wally 2026-11-28: these pitchers read SP on the Free Agents tab and take the starter hpWAR
 # (scripts/builders/build_hpwar.py reads `role` from the JSON), although under half of their 2026 games were starts. The
