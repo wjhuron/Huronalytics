@@ -31,6 +31,7 @@ from collections import defaultdict
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.path.insert(0, ROOT)
 from scripts.builders import build_free_agents as B  # noqa: E402
+from scripts.builders.build_aaa_free_agents import SHEET_IDS  # noqa: E402
 
 OUT = os.path.join(ROOT, 'data', '_proj', '_fa_sheet_sync.json')
 DEP_COLS = {1: 'elected MLB FA', 3: 'elected MiLB FA', 5: 'released'}
@@ -78,6 +79,9 @@ def main():
     tx = B.transaction_ids(sorted({d['date'] for d in deps} | {s['date'] for s in signs if s['date']}))
     for e in deps + signs:
         ids = tx.get((e['date'], B.norm_name(e['name']))) if e['date'] else None
+        # An id confirmed by hand for this exact cell wins (one home: SHEET_IDS in build_aaa_free_agents.py).
+        if (e['tab'], e['raw']) in SHEET_IDS:
+            ids = {SHEET_IDS[(e['tab'], e['raw'])]}
         e['id'] = next(iter(ids)) if ids and len(ids) == 1 else None
         e['id_note'] = '' if e['id'] else ('undated' if not e['date'] else ('no transaction on that date' if not ids else 'ambiguous'))
         e['norm'] = B.norm_name(e['name'])
