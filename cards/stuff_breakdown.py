@@ -9,7 +9,7 @@ the average 2026 MLB pitch of the same type, in Stuff+ points. The bars in a
 panel add up to that panel's grade exactly (checked at run time). The grade
 is scored the way CI scores the site and the Sheets column: features from the
 pitcher's whole season (the fastball reference is a season mean), the v16
-arm-angle chain, the fold model that never saw him (the full model for ROC),
+arm-angle chain, the fold model that never saw him (the full model for an arm in no fold),
 and the live anchor scales from data/stuff_bundle_info.json.
 
 Usage:
@@ -136,20 +136,18 @@ def build_frame(rows, roc_rows, arm_prior):
 
 # ── model choice, exactly as CI scores the pitch ─────────────────────────
 def model_for(B, pitcher, level, has_arm, team=None):
-    """(booster, feature list, key). MLB: the fold model that held the
-    pitcher out (the full model for arms newer than the bundle). ROC: the full
-    model. No arm angle after the chain: the no-arm companion."""
-    if level == 'MLB':
-        k = T.bundle_folds(B).get(pitcher, team)
-        if k is None:
-            m = B['model'] if has_arm else B['model_na']
-            booster = m.get_booster()
-            return booster, booster.feature_names, 'full' if has_arm else 'na_full'
-        m = (B['fold_models'] if has_arm else B['fold_models_na'])[k]
-        key = f"{'fold' if has_arm else 'na_fold'}{k}"
-    else:
+    """(booster, feature list, key). At every level (MLB and ROC alike, as CI's
+    _roc_predict does since 2026-11-29): the fold model that held the pitcher
+    out, or the full model for an arm in no fold. Until 2026-12-03 a ROC
+    breakdown took the full model, which saw his MLB results. No arm angle
+    after the chain: the no-arm companion. level is kept for the callers."""
+    k = T.bundle_folds(B).get(pitcher, team)
+    if k is None:
         m = B['model'] if has_arm else B['model_na']
         key = 'full' if has_arm else 'na_full'
+    else:
+        m = (B['fold_models'] if has_arm else B['fold_models_na'])[k]
+        key = f"{'fold' if has_arm else 'na_fold'}{k}"
     booster = m.get_booster()
     return booster, list(booster.feature_names), key
 

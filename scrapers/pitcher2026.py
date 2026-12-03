@@ -2233,11 +2233,11 @@ def main():
 
     # ── Settings (edit these directly or override via command line) ──
     team_abbrev     = ""
-    start_date      = "2026-07-16"
-    end_date        = "2026-07-16"
+    start_date      = None
+    end_date        = None
     pitchers_only   = True
 
-    game_id         = "824514"          # Game PK (e.g., "831437") — leave blank for team/date lookup
+    game_id         = ""                # Game PK (e.g., "831437") — leave blank for team/date lookup
     filter_team     = None        # Optional team filter for game ID mode (e.g., "CAN")
     output_name     = ""          # Optional custom filename (without .csv)
 
@@ -2290,6 +2290,12 @@ def main():
     # When pushing to Sheets, the local CSV is redundant — skip writing it.
     save_csv = not push_to_sheets
     dest_label = "Sheets"
+
+    # The committed block leaves the dates at None. A team pull and a player pull need them
+    # (a player pull reads the season from start_date), so stop here instead of failing later.
+    if not game_id and (player_id or team_abbrev) and not start_date:
+        _sys.exit("Set start_date (and end_date for a team pull) in the settings block of "
+                 "scrapers/pitcher2026.py, or pass --start / --end.")
 
     # ── Logic: player_id first, then game_id, then team/date lookup ──
     if player_id:
