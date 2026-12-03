@@ -2285,6 +2285,9 @@ _SOCIAL_EXT_POOL = None
 
 def _social_ext_pool():
     global _SOCIAL_EXT_POOL
+    if _SOCIAL_EXT_POOL is None and _SEASON_POOL:
+        _SOCIAL_EXT_POOL = sorted(v for v in (_SEASON_POOL['pitchers'][str(k)].get('extension')
+                                              for k in _SEASON_POOL['qualified']) if v is not None)
     if _SOCIAL_EXT_POOL is None:
         from pipeline.utils import pctl_pool_rows
         _d = os.path.dirname(METADATA_PATH)
@@ -3628,6 +3631,7 @@ def render_social_card(config, pitches, output_file):
                   + '  ·  disc size = usage  ·  '
                   + ('ring = expected movement  ·  ' if _expected else '')
                   + ('pitch vs MLB, rest vs AAA' if config.get('aaa_ruler')
+                     else f"100 = {config['past_season']} league avg" if config.get('past_season')
                      else '100 = league avg'))
 
     # Footer height, tuned by measured clearance from the card's bottom edge
@@ -5220,6 +5224,35 @@ def _stuff_rank_key(v):
     return None if v is None else round(v, 1)
 
 
+PAST_HDWAR_PATH = os.path.join(os.path.dirname(METADATA_PATH), 'past_pitcher_hdwar_rs.json')
+
+
+def _past_hdwar(mlb_id, pitches, outs):
+    """{'hWAR', 'hWAR_pctl', ...} of an earlier MLB season when the card holds the pitcher's
+    WHOLE regular season of that year, else None with the reason printed. hdWAR is a season
+    total, so a part of a season gets none; whole means the box outs equal his official outs.
+    The value and the rank are on that season's own league (scripts/builders/build_past_hdwar.py)."""
+    yrs = {str(p.get('Game Date', ''))[:4] for p in pitches}
+    if len(yrs) != 1 or mlb_id is None:
+        return None
+    yr = yrs.pop()
+    if not os.path.exists(PAST_HDWAR_PATH):
+        print("  hdWAR left off: data/past_pitcher_hdwar_rs.json is missing. "
+              "Rebuild it: .venv/bin/python scripts/builders/build_past_hdwar.py")
+        return None
+    with open(PAST_HDWAR_PATH) as f:
+        season = json.load(f).get(yr)
+    if season is None:
+        return None      # the live season, or a season the builder does not cover
+    rec = season.get(str(int(mlb_id)))
+    if rec is None or rec['outs'] != outs:
+        print(f"  hdWAR left off: the card holds {outs} outs, his {yr} season has "
+              f"{rec['outs'] if rec else 'no'} outs. It shows on a whole-season card only.")
+        return None
+    print(f"  {yr} hdWAR {rec['hWAR']} ({rec['hWAR_pctl']} pctl in his {yr} role pool)")
+    return rec
+
+
 def _rank_in_mlb_pool(val, sorted_pool, invert=False):
     """Percentile of val against a sorted MLB value pool — the interpolation
     path of pipeline_compute.compute_percentile_ranks_with_aaa (fraction
@@ -5531,6 +5564,112 @@ def _backfill_arm_angle(norm_by_pitcher, lookup):
     return filled
 
 
+# ── Past-season ruler (2026-12-03, per Wally) ─────────────────────────────
+# A card whose MLB pitches are all from one past season (2021-2025) reads on THAT season: the
+# percentile pools, the tints, the league averages, Loc+ (the season's own location values),
+# Stuff+ (a model fitted on every other season, 100 = that season's average), Pitcher+ and
+# hdERA. install_season puts the season's own pitches where _load_mlb_pickle keeps the live
+# ones, so every pool function below builds the past league with the code it already has.
+# Unchanged on purpose: the expected-movement models (one fixed model), the weather adjustment,
+# the shrinkage constants and the formula weights.
+SEASON_POOL_DIR = os.path.join(os.path.dirname(METADATA_PATH), '_season_pools')
+SEASON_POOL_YEARS = frozenset({'2021', '2022', '2023', '2024', '2025'})
+SEASON_POOL_CMD = 'PYTHONHASHSEED=0 .venv/bin/python scripts/builders/build_season_pools.py'
+_SEASON_POOL = None        # the installed past season's pool_{Y}.json, or None (the live season)
+
+
+def install_season(year, rows=None, guts=None):
+    """Make a past season the league of this process; None brings the live season back. Every
+    cache built from the pitch pickle is cleared, because NEW makes several cards in one run.
+    rows and guts are passed only by the builder, which runs before pool_{Y}.json exists."""
+    global _MLB_PICKLE_CACHE, _ARM_LOOKUP_CACHE, _XRV_ANCHOR_CACHE, _XRV_EST_CACHE, _SEASON_POOL
+    global _SOCIAL_NOTE_POOLS, _SOCIAL_TINT_POOLS, _SOCIAL_LOC_POOLS, _SOCIAL_EXT_POOL
+    global _SOCIAL_XWC_POOLS, _SOCIAL_XRV_POOLS, _HRFB_PU_POOLS, GUTS_LG_WOBA, GUTS_WOBA_SCALE
+    _SOCIAL_TINT_POOLS = _SOCIAL_XWC_POOLS = _SOCIAL_XRV_POOLS = _HRFB_PU_POOLS = None
+    if year is None and _SEASON_POOL is None:
+        return
+    _MLB_PICKLE_CACHE = _ARM_LOOKUP_CACHE = _XRV_ANCHOR_CACHE = _XRV_EST_CACHE = None
+    _SOCIAL_NOTE_POOLS = _SOCIAL_LOC_POOLS = _SOCIAL_EXT_POOL = _SEASON_POOL = None
+    if year is None:
+        GUTS_LG_WOBA, GUTS_WOBA_SCALE = _load_guts()
+        return
+    import pickle as _pickle
+    if rows is None:
+        paths = {k: os.path.join(SEASON_POOL_DIR, f'{k}_{year}.{x}')
+                 for k, x in (('pitches', 'pkl'), ('stuff', 'pkl'), ('pool', 'json'))}
+        gone = [p for p in paths.values() if not os.path.exists(p)]
+        if gone:
+            sys.exit(f'{year} ruler: {", ".join(gone)} missing. Build the season, one stage after the other '
+                     f'(rows, stuff, pool): {SEASON_POOL_CMD} rows {year}')
+        with open(paths['pool']) as f:
+            _SEASON_POOL = json.load(f)
+        with open(paths['stuff'], 'rb') as f:
+            _SEASON_POOL['stuff'] = _pickle.load(f)
+        with open(paths['pitches'], 'rb') as f:
+            rows = _pickle.load(f)
+        guts = _SEASON_POOL['meta']['guts']
+        print(f"  {year} ruler: {len(rows)} pitches, {len(_SEASON_POOL['qualified'])} pitchers in the percentile pool "
+              f"(built {_SEASON_POOL['meta']['built']})")
+    GUTS_LG_WOBA, GUTS_WOBA_SCALE = guts
+    _MLB_PICKLE_CACHE, _ARM_LOOKUP_CACHE = rows, _build_arm_lookup(rows)
+
+
+def _season_stuff_scores(norm_by_pitcher, cont_out=None):
+    """Stuff+ of a past-season card: that season's own held-out model and anchor scales. PlateZ goes
+    to the midpoint plane first (Savant's MLB values are on the front plane through 2025), on copies."""
+    import stuff_plus.train_stuff as _sv
+    import numpy as _np
+    B = _SEASON_POOL['stuff']
+    if B['version'] != _sv.BUNDLE_VERSION:
+        raise RuntimeError(f"stuff_{B['season']}.pkl is {B['version']}, the trainer is {_sv.BUNDLE_VERSION}. Rebuild the "
+                           f"season: {SEASON_POOL_CMD} stuff {B['season']}, then the same with pool")
+    cp = [dict(p) for pl in norm_by_pitcher.values() for p in pl]
+    df = _sv.fill_arm_prior(_sv.build_df(_sv.prior_to_midpoint(cp)), B['arm'])
+    overall, per_pt, atoms = {}, {}, {}
+    no_arm = df['arm_angle'].isna()
+    if no_arm.any():
+        print(f"  Stuff+ left off {int(no_arm.sum())} pitches with no arm angle ({B['season']} has no no-arm model)")
+        df = df[~no_arm].reset_index(drop=True)
+    if not len(df):
+        return overall, per_pt, atoms
+    raw = -B['model'].predict(_sv.design(df).reindex(columns=B['features'], fill_value=0).astype('float32'))
+    by, by_pt = defaultdict(list), defaultdict(list)
+    for who, pt, pid, v in zip(df['pitcher'], df['pitch_type'], df['pid'], raw):
+        sc = B['scales'].get(pt)
+        if not sc or not sc['sd'] > 0:
+            continue
+        c = 100 + _sv.K_SCALE * (float(v) - sc['mu']) / sc['sd']
+        if cont_out is not None:
+            cont_out[str(pid)] = c
+        a = atoms[str(pid)] = int(round(c))
+        by[who].append(a)
+        by_pt[(who, pt)].append(a)
+    overall = {k: round(float(_np.mean(v)), 1) for k, v in by.items()}
+    per_pt = {k: round(float(_np.mean(v)), 1) for k, v in by_pt.items()}
+    return overall, per_pt, atoms
+
+
+def _install_season_pools(ctx):
+    """The past season's percentile pools, angle regressions, Pitcher+ baseline and league averages."""
+    sp = _SEASON_POOL
+    q = [sp['pitchers'][str(k)] for k in sp['qualified']]
+    ctx['pitcher_pools'] = {
+        s: sorted(v for v in ((_stuff_rank_key(r.get(s)) if s == 'stuffScore' else r.get(s)) for r in q) if v is not None)
+        for s in list(_SCRATCH_POOL_STATS) + list(_SCRATCH_LINE_STATS)}
+    ctx['pitcher_plus_pool'] = sorted(r['pitcherPlus'] for r in q if r.get('pitcherPlus') is not None)
+    ctx['pitcher_plus_base'] = {k: tuple(v) for k, v in sp['pitcherPlusBase'].items()}
+    pools = defaultdict(lambda: defaultdict(list))
+    for types in sp['pitchTypes'].values():
+        for pt, d in types.items():
+            for s in ('velocity', 'nVAA', 'stuffScore', 'locPlus'):
+                v = _stuff_rank_key(d.get(s)) if s == 'stuffScore' else d.get(s)
+                if v is not None:
+                    pools[pt][s].append(round(v, 1) if s == 'velocity' else v)
+    ctx['pitch_pools'] = {pt: {s: sorted(v) for s, v in d.items()} for pt, d in pools.items()}
+    ctx['vaa_reg'], ctx['haa_reg'] = sp['vaaRegressions'], sp['haaRegressions']
+    ctx['league_avgs'], ctx['overall_avgs'] = sp['leagueAverages'], sp['pitcherLeagueAverages']
+
+
 def _load_mlb_pickle():
     """MLB pitches from the season pickle, loaded once per process. Also
     builds the all-levels arm-angle lookup, which needs the rows BEFORE
@@ -5828,9 +5967,11 @@ def _build_scratch_league_context(norm_by_pitcher, stuff_k_shrink=None, aaa=None
     try:
         ctx['stuff_cont_by_pid'] = {} if keep_cont else None
         (ctx['stuff_overall'], ctx['stuff_pt'],
-         ctx['stuff_atoms_by_pid']) = _scratch_stuff_scores(
-            norm_by_pitcher, stuff_k_shrink, shift=None,
-            cont_out=ctx['stuff_cont_by_pid'])
+         ctx['stuff_atoms_by_pid']) = (
+            _season_stuff_scores(norm_by_pitcher, cont_out=ctx['stuff_cont_by_pid']) if _SEASON_POOL
+            else _scratch_stuff_scores(
+                norm_by_pitcher, stuff_k_shrink, shift=None,
+                cont_out=ctx['stuff_cont_by_pid']))
     except (FileNotFoundError, RuntimeError):
         # A missing or version-stale bundle is an operator problem with a
         # known fix, not a data condition — raise it instead of rendering a
@@ -5900,6 +6041,8 @@ def _build_scratch_league_context(norm_by_pitcher, stuff_k_shrink=None, aaa=None
 
     if aaa:
         _install_aaa_pools(ctx, aaa)
+    if _SEASON_POOL:
+        _install_season_pools(ctx)
     print(f"  [scratch] League context ready ({time_module.time()-t0:.0f}s)")
     return ctx
 
@@ -6840,8 +6983,25 @@ def main(new_level=None):
     # without the ruler then builds its MLB pools again. Until 2026-11-23 nothing cleared them,
     # so the MLB card of a NEW run tinted Strike%, Whiff%, the run-value cell and the HR/FB
     # and PU bubbles against AAA (measured: a different image from a clean MLB render).
-    global _SOCIAL_TINT_POOLS, _SOCIAL_XWC_POOLS, _SOCIAL_XRV_POOLS, _HRFB_PU_POOLS
-    _SOCIAL_TINT_POOLS = _SOCIAL_XWC_POOLS = _SOCIAL_XRV_POOLS = _HRFB_PU_POOLS = None
+    # install_season clears them, and the caches of a past season as well.
+    _yrs_by = {nm: {str(r.get('Game Date', ''))[:4] for r in pl} for nm, pl in pitches_by_pitcher.items()}
+    _card_yrs = set().union(*_yrs_by.values())
+    _past = None
+    if _new_lv == 'MLB' and _card_yrs & SEASON_POOL_YEARS:
+        if len(_card_yrs) > 1:
+            sys.exit('These MLB rows are from more than one season: '
+                     + '; '.join(f"{nm} {', '.join(sorted(y))}" for nm, y in sorted(_yrs_by.items()) if y & SEASON_POOL_YEARS)
+                     + f". A card reads on one season's scale. Run the past-season pitchers on their own (--pitchers), one "
+                       "season at a time (--start and --end).")
+        _past = next(iter(_card_yrs))
+        # Every grade is recomputed on the season's own models: a stamped cell is on the 2026 scale.
+        for _pl in pitches_by_pitcher.values():
+            for _r in _pl:
+                _r['Stuff+'] = _r['Loc+'] = ''
+    install_season(_past)
+    if _past:
+        fip_constant = _SEASON_POOL['fipConstant']
+        era_plus_constants = _SEASON_POOL['eraPlusConstants']
     if aaa_ruler and _new_lv == 'MLB':
         # The NEW MLB pass is the MLB card: MLB rows on MLB averages.
         print("  AAA ruler off: NEW MLB pass (MLB rows on the MLB ruler)")
@@ -6895,6 +7055,9 @@ def main(new_level=None):
         except Exception as _e:
             import traceback; traceback.print_exc()
             print(f"  WARNING: daily Stuff+/Loc+ context failed ({_e}) — omitting those columns")
+    if _past and scratch_ctx is None:
+        sys.exit(f'{_past} ruler: the context failed (traceback above), and a {_past} card must not '
+                 'render on 2026 rulers. Fix the error and run it again.')
     if _aaa_pool and scratch_ctx is None:
         sys.exit('AAA ruler: the scratch context failed (traceback above), and a AAA card '
                  'must not render on MLB rulers. Fix the error and rerun.')
@@ -7252,6 +7415,8 @@ def main(new_level=None):
                     elif _xw is not None and _pa > 0:
                         _shr = (_xw * _pa + N0_XW * _hd['lgXw']) / (_pa + N0_XW)
                         _dh = round(_hd['anchor'] + _hd['dhB'] * (_shr - _hd['m']) / _hd['sd'], 2)
+                if _past:
+                    _ph = None      # a forecast of the next season on 2026 constants: off a past-season card
                 pctl_row['hdERA'] = _dh
                 # ERA and hdERA tiles rank in the card's pool (MLB, or AAA under the ruler);
                 # low is good, so both invert.
@@ -7260,6 +7425,16 @@ def main(new_level=None):
                                                           _lp.get('era') or [], invert=True)
                 pctl_row['hdERA_pctl'] = _rank_in_mlb_pool(_dh, _lp.get('hdERA') or [], invert=True)
                 pctl_row['hpERA'] = _ph
+                # hdWAR of an earlier season (2026-12-03, per Wally): MLB cards only.
+                if is_multi_game and not bats_filter and not _aaa_pool and (
+                        corpus_players[pitcher_name]['mlb_only'] if pitcher_name in corpus_players
+                        else _new_lv == 'MLB'):
+                    _pw = _past_hdwar(mlb_id, pitches, box.get('outs'))
+                    if _pw:
+                        pctl_row['hWAR'], pctl_row['hWAR_pctl'] = _pw['hWAR'], _pw['hWAR_pctl']
+                        # The hdERA that hdWAR is built on, so the two tiles agree (the pool holds the same one).
+                        pctl_row['hdERA'] = _dh = _pw['hdERA']
+                        pctl_row['hdERA_pctl'] = _rank_in_mlb_pool(_dh, _lp.get('hdERA') or [], invert=True)
                 print(f"  Window context: hdERA {_dh} | hpERA {_ph}")
         elif is_multi_game:
             # (name, eff_team) wins over mlbId: a traded/called-up arm shares one
@@ -7307,7 +7482,7 @@ def main(new_level=None):
             _hp_src = 'AAA'
         else:
             _hp_src = None
-        if _hp_src and 'hpERA' in stat_headers:
+        if (_hp_src or _past) and 'hpERA' in stat_headers:
             _i = stat_headers.index('hpERA')
             stat_headers = stat_headers[:_i] + stat_headers[_i + 1:]
             stat_values = stat_values[:_i] + stat_values[_i + 1:]
@@ -7333,10 +7508,11 @@ def main(new_level=None):
             'social_box': dict(box) if box else {},
             'headshot': headshot,
             'mlb_id': mlb_id,
-            'league_avgs': (scratch_ctx['league_avgs'] if _aaa_pool else league_avgs),
-            'overall_avgs': (scratch_ctx['overall_avgs'] if _aaa_pool else overall_avgs),
-            'pitcher_league_avgs': (scratch_ctx['overall_avgs'] if _aaa_pool else overall_avgs),
+            'league_avgs': (scratch_ctx['league_avgs'] if _aaa_pool or _past else league_avgs),
+            'overall_avgs': (scratch_ctx['overall_avgs'] if _aaa_pool or _past else overall_avgs),
+            'pitcher_league_avgs': (scratch_ctx['overall_avgs'] if _aaa_pool or _past else overall_avgs),
             'aaa_ruler': bool(_aaa_pool),
+            'past_season': _past,
             # xmove_models stays empty for daily → is_season False → daily layout
             # (RelZ/RelX kept, no RV pair). Stuff+/Loc+/nVAA/nHAA come
             # from the computed context maps below regardless.

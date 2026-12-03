@@ -69,3 +69,5 @@ artifacts/
 data/_aaa_raw/
 data/_milb2026/
 data/_feed_rows_cache/
+# past-season card rulers (scripts/builders/build_season_pools.py), about 0.5 GB per season
+data/_season_pools/
