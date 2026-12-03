@@ -393,12 +393,34 @@ def refresh_retag_cache():
         tabs[label] = got
         notes.append(f'{label} / AAA tabs read for {len(want)} named pitchers: ' + ', '.join(
             f"{e['name']} {e['n']} pitches ({sum(1 for x in e['g'] if x[1] is not None)} with a Stuff+)" for e in got.values()))
+    notes += keep_removed(tabs)
     with open(RETAG_CACHE + '.tmp', 'w') as f:
         json.dump({'format': RETAG_FORMAT, 'read': date.today().isoformat(), 'tabs': tabs}, f, ensure_ascii=False)
     os.replace(RETAG_CACHE + '.tmp', RETAG_CACHE)
     for line in notes:
         print(line)
     print(f'   -> {os.path.relpath(RETAG_CACHE, ROOT)}')
+
+
+def keep_removed(tabs):
+    """Carry a pitcher who left the scratch tabs over from the old cache, into `tabs` (per Wally 2026-12-02: his hand-made pitch
+    types stay). Only a pitcher on NO tab of this read is carried, so one who moved between tabs takes the new tab. His rows
+    are gone, so his grades are those of the last read that had him; 'kept' is that date. Returns the lines to print."""
+    if not os.path.exists(RETAG_CACHE):
+        return []
+    with open(RETAG_CACHE) as f:
+        old = json.load(f)
+    if old.get('format') != RETAG_FORMAT:
+        return [f"WARNING: the old re-tag cache is format {old.get('format')}, not {RETAG_FORMAT}; pitchers removed from the scratch tabs are NOT kept"]
+    here = {m for got in tabs.values() for m in got}
+    kept = []
+    for tab in RETAG_SOURCES:
+        for mid, e in (old['tabs'].get(tab) or {}).items():
+            if mid not in here:
+                e = dict(e, kept=e.get('kept') or old['read'])
+                tabs.setdefault(tab, {})[mid] = e
+                kept.append(f"{e['name']} ({tab}, graded {e['kept']})")
+    return [f'kept from the old cache, {len(kept)} pitchers no longer on a tab: ' + ', '.join(kept)] if kept else []
 
 
 def merged_retag(tabs):
@@ -602,6 +624,10 @@ def main():
             if _rt['read'] < pool_p['meta']['built']:
                 print(f"   WARNING: the cache ({_rt['read']}) is older than the pool ({pool_p['meta']['built']}). After a retrain or a "
                       'grade design change, run this with --retag so both use one model.')
+            _old = [e['name'] for e in _merged.values() if e.get('kept') and e['kept'] < pool_p['meta']['built']]
+            if _old:
+                print(f"   WARNING: {len(_old)} pitchers removed from the scratch tabs carry grades older than the pool: {', '.join(_old)}. "
+                      'A --retag cannot grade them again; put their rows back in a tab first.')
     else:
         print(f're-tagged Stuff+: NO cache at {os.path.relpath(RETAG_CACHE, ROOT)}; every Stuff+ is the pool value. Build it with --retag.')
     # Pitcher+ replication: the pool's own inputs through score_row must give the pool's stored Pitcher+ before a re-tagged
