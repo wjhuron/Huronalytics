@@ -265,12 +265,31 @@ MEAN_KEYS = {'velocity': 'Velocity', 'spinRate': 'Spin Rate', 'indVertBrk': 'Ind
              'relPosX': 'RelPosX', 'extension': 'Extension', 'armAngle': 'ArmAngle', 'vaa': 'VAA', 'haa': 'HAA'}
 
 
-def pool_from_rows(rows, key, lines, team_games):
+def park_table(y, game_pks):
+    """(gameHome {gamePk: club id}, parkFactors {club id: factor}) for the games of season y, from the 2021-2026
+    gamePk map and data/park_factors.json. Stops when a game or a home park is missing."""
+    with open(os.path.join(DATA, '_mlb_gamepk_home.json')) as f:
+        gh = json.load(f)
+    with open(os.path.join(DATA, 'park_factors.json')) as f:
+        pf = json.load(f).get(str(y)) or {}
+    games = {str(g) for g in game_pks}
+    home = {g: gh[g] for g in games if g in gh}
+    if len(home) < len(games) or not pf:
+        sys.exit(f'{y}: {len(games) - len(home)} of {len(games)} games have no home club in data/_mlb_gamepk_home.json, '
+                 f'or park_factors.json has no {y}. Nothing written.')
+    gone = {h for h in home.values() if str(h) not in pf}
+    if gone:
+        sys.exit(f'{y}: no park factor for home clubs {sorted(gone)}. Nothing written.')
+    return home, {str(h): pf[str(h)] for h in set(home.values())}
+
+
+def pool_from_rows(rows, key, lines, team_games, park=None):
     """Every pitcher's season row through the card's own context code, plus the season's league numbers.
-    key(p) names the pitcher; lines {key: official line}. The caller has installed the season in cards.pitcher."""
+    key(p) names the pitcher; lines {key: official line}; park (gameHome, parkFactors) puts the leaderboard's
+    park-adjusted xRV input under Pitcher+. The caller has installed the season in cards.pitcher."""
     from cards import pitcher as P
     from pipeline.compute import compute_expected_stats, compute_stats
-    from pipeline.pitcherplus import build_baseline, score_row
+    from pipeline.pitcherplus import PARK_ADJ_KEY, build_baseline, score_row
     from pipeline.utils import PCTL_BF_PER_GAME_MLB
     sf = P.sf
     vr, hr = angle_regressions(rows, sf)
@@ -280,10 +299,17 @@ def pool_from_rows(rows, key, lines, team_games):
     co, bm = P._xrv_anchors()
     ctx = {'norm_by_pitcher': by, 'count_offsets': co, 'bip_count_means': bm, 'vaa_reg': vr, 'haa_reg': hr,
            'pitcher_pools': {}, 'pitch_pools': {}}
+    if park:
+        dev = ctx['park_dev_of'] = P.park_dev_lookup(*park)
+        ctx['park_quiet'] = True
+        n_none = sum(dev(p) is None for p in rows)
+        if n_none > .005 * len(rows):
+            sys.exit(f'{n_none} of {len(rows)} pitches have no park. Nothing written.')
+        print(f'  park step: {len(rows) - n_none} of {len(rows)} pitches carry a park factor', flush=True)
     pitchers, types = {}, {}
     for k, pl in by.items():
         row, plb, locp = P._compute_scratch_pitcher_context(k, ctx)
-        rec = {c: row.get(c) for c in (*P._SCRATCH_POOL_STATS, 'pa', 'count', 'nBip', 'runValue', 'rv100')}
+        rec = {c: row.get(c) for c in (*P._SCRATCH_POOL_STATS, 'pa', 'count', 'nBip', 'runValue', 'rv100', PARK_ADJ_KEY)}
         ln = lines.get(k)
         if ln:
             tbf = ln['battersFaced']
@@ -313,6 +339,9 @@ def pool_from_rows(rows, key, lines, team_games):
         tw = sum(w for _v, w in pairs)
         return round(sum(v * w for v, w in pairs) / tw, nd) if tw else None
 
+    if park and sum(r.get(PARK_ADJ_KEY) is not None for r in pitchers.values()) < .99 * sum(
+            r.get('xRv100') is not None for r in pitchers.values()):
+        sys.exit('The park-adjusted xRV input is missing on more than 1% of pitchers. Nothing written.')
     real = [r for r in pitchers.values() if r.get('tbf')]
     base = build_baseline([dict(r, team='MLB') for r in real])
     if base is None:
@@ -332,8 +361,11 @@ def pool_from_rows(rows, key, lines, team_games):
     ov.update({c: wmean([(r.get(c), r.get('nBip')) for r in real]) for c in ('xwOBAcon', 'gbPct', 'hardHitPct', 'barrelPctAgainst')})
     ov['count'] = len(real)
     qual = sorted(k for k, r in pitchers.items() if (r.get('tbf') or 0) >= PCTL_BF_PER_GAME_MLB * team_games)
-    return {'pitchers': pitchers, 'pitchTypes': types, 'qualified': qual, 'vaaRegressions': vr, 'haaRegressions': hr,
-            'pitcherPlusBase': {k: list(v) for k, v in base.items()}, 'leagueAverages': lg, 'pitcherLeagueAverages': ov}
+    out = {'pitchers': pitchers, 'pitchTypes': types, 'qualified': qual, 'vaaRegressions': vr, 'haaRegressions': hr,
+           'pitcherPlusBase': {k: list(v) for k, v in base.items()}, 'leagueAverages': lg, 'pitcherLeagueAverages': ov}
+    if park:
+        out['gameHome'], out['parkFactors'] = park
+    return out
 
 
 def savant_barrels(y):
@@ -371,11 +403,17 @@ def build_pool(y):
             if v is not None:
                 p['Loc+'] = int(round(100.0 - LP.LOC_SCALE_K * (v - a[0]) / a[1]))
                 n += 1
+    # The game of each pitch, for the park step of Pitcher+: the PitchID suffix is the row position in the cache.
+    import stuff_gate_v2 as G
+    gp = pd.to_numeric(G.load_cache(y)['game_pk']).astype('int64').tolist()
+    for p in rows:
+        p['_gamePk'] = gp[int(p['PitchID'].split('_', 1)[1])]
+    del gp
     save(rows, path('pitches', y))
     print(f"{y}: Loc+ on {n / len(rows):.1%} of pitches, mean {np.mean([p['Loc+'] for p in rows if p['Loc+'] is not None]):.2f} ({time.time() - t0:.0f}s)", flush=True)
     with open(os.path.join(DATA, '_proj', f'lines_pitching_{y}.json')) as f:
         lines = {r['id']: r for r in json.load(f) if r.get('battersFaced')}
-    pool = pool_from_rows(rows, lambda p: p['mlbId'], lines, 162)
+    pool = pool_from_rows(rows, lambda p: p['mlbId'], lines, 162, park=park_table(y, {p['_gamePk'] for p in rows}))
     brl = savant_barrels(y)
     with open(P.PAST_HDWAR_PATH) as f:
         hd = json.load(f)
@@ -410,7 +448,11 @@ def check():
     ship = {(r['pitcher'], r['team']): r for r in lb}
     lines = {k: {'battersFaced': r['tbf'], 'outs': 1, 'strikeOuts': r['kPct'] * r['tbf'], 'baseOnBalls': r['bbPct'] * r['tbf'],
                  'intentionalWalks': 0, 'earnedRuns': 0} for k, r in ship.items() if r.get('tbf')}
-    pool = pool_from_rows(rows, lambda p: (p['Pitcher'], p['PTeam']), lines, 162)
+    with open(os.path.join(DATA, 'gamepk_home_rs.json')) as f:
+        gh = json.load(f)
+    with open(os.path.join(DATA, 'park_factors.json')) as f:
+        pf = json.load(f)['2026']
+    pool = pool_from_rows(rows, lambda p: (p['Pitcher'], p['PTeam']), lines, 162, park=(gh, pf))
     for s in (*P._SCRATCH_POOL_STATS, 'pitcherPlus'):
         d = [(r[s] - ship[k][s], ship[k][s]) for k, r in pool['pitchers'].items()
              if k in ship and r['count'] >= 300 and r.get(s) is not None and ship[k].get(s) is not None]

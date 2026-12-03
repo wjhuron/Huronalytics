@@ -5668,6 +5668,26 @@ def _install_season_pools(ctx):
     ctx['pitch_pools'] = {pt: {s: sorted(v) for s, v in d.items()} for pt, d in pools.items()}
     ctx['vaa_reg'], ctx['haa_reg'] = sp['vaaRegressions'], sp['haaRegressions']
     ctx['league_avgs'], ctx['overall_avgs'] = sp['leagueAverages'], sp['pitcherLeagueAverages']
+    if sp.get('gameHome') and sp.get('parkFactors'):
+        ctx['park_dev_of'] = park_dev_lookup(sp['gameHome'], sp['parkFactors'])
+    else:
+        print(f"  WARNING: pool_{sp['meta']['season']}.json has no park table, so Pitcher+ reads raw xRV. "
+              f"Rebuild it: {SEASON_POOL_CMD} pool {sp['meta']['season']}")
+
+
+def park_dev_lookup(game_home, park_factors):
+    """p -> parkFactor/100 - 1 for the home park of the pitch's game, or None. The game is the row's
+    _gamePk (season pool rows) or the PitchID prefix (sheet rows); the exposure rule is
+    apply_park_adjustment's in pipeline/pitcherplus.py."""
+    def dev(p):
+        g = p.get('_gamePk')
+        if g is None:
+            s = str(p.get('PitchID') or '')
+            g = s.split('_', 1)[0] if '_' in s else None
+        h = game_home.get(str(g)) if g is not None else None
+        f = park_factors.get(str(h)) if h is not None else None
+        return None if f is None else f / 100.0 - 1.0
+    return dev
 
 
 def _load_mlb_pickle():
@@ -6241,6 +6261,17 @@ def _compute_scratch_pitcher_context(pitcher_name, ctx):
         row['xRunValue'] = None
         row['xRv100'] = None
         print("  xRV: no RunExp or xwOBA on any pitch -> not scoreable, nulled")
+    # Pitcher+ reads the park-adjusted xRV input of the leaderboard (apply_park_adjustment in
+    # pipeline/pitcherplus.py) where the context carries a game -> park lookup: a past-season
+    # card and the season pool builder (2026-12-03). The displayed xRV/100 stays raw.
+    if ctx.get('park_dev_of') and row.get('xRv100') is not None:
+        _devs = [d for d in (ctx['park_dev_of'](p) for p in pitches) if d is not None]
+        if _devs:
+            from pipeline.pitcherplus import PARK_B as _PARK_B, PARK_ADJ_KEY as _PARK_KEY
+            row[_PARK_KEY] = row['xRv100'] - _PARK_B * sum(_devs) / len(_devs)
+        if len(_devs) < n and not ctx.get('park_quiet'):
+            print(f"  Pitcher+ park step: {n - len(_devs)} of {n} pitches have no park"
+                  + ("" if _devs else "; the xRV input stays raw"))
 
     # fbVelo — mean velo over ALL fastballs (FF/FA/SI pooled), the same
     # count-weighted definition the season bubble (_build_bubble_columns) and
