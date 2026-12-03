@@ -58,7 +58,7 @@ def build(y):
         path = T.HIST_PKL.format(year=y) if y != 2025 else T.PRIOR_PKL
         pk = pickle.load(open(path, 'rb'))
         guts = G.GUTS[y]
-        df = pickle.load(open(G.cache_path(y), 'rb'))
+        df = G.load_cache(y)
         rows = G._rows_fingerprint(pk, df) if y == 2025 else G._rows_ordered(pk, df, y)
         balls, strikes = G._col(df, 'balls'), G._col(df, 'strikes')
         pos = {lab: i for i, lab in enumerate(df.index)}

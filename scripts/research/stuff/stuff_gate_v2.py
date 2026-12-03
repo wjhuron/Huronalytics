@@ -258,13 +258,30 @@ def cache_path(y):
     return os.path.join(ROOT, 'data', f'_statcast{y}_cache.pkl')
 
 
+def load_cache(y):
+    """The Statcast cache of season y, numbered 0..n-1. The stored frame REPEATS its row
+    labels (a concat of chunks: about 5,000 distinct labels for 712,000 rows), so every join
+    below, which works by label, must read it through here. Until 2026-12-03 the location
+    term (l_loc) and the sidecar counts of 2021-2025 were joined on the raw labels and were
+    scrambled (the 2023 frame held 4,691 distinct l_loc values for 714,004 pitches)."""
+    return pickle.load(open(cache_path(y), 'rb')).reset_index(drop=True)
+
+
+def _unique_labels(df, who):
+    if not df.index.is_unique:
+        sys.exit(f'{who}: the cache frame repeats row labels; read it with load_cache(y) '
+                 '(stuff_gate_v2), which numbers the rows. Nothing joined.')
+
+
 def _loc_dicts_from_cache(df, y):
     """One Loc+-shaped dict per cache row, PitchID '{y}_c{row index}'.
+    The index must be unique (load_cache), or two pitches share a PitchID.
     RunExp is NEGATED: Statcast is offense-perspective, the sheets (and the
     training pickles) are pitcher-perspective."""
     cols = ['pitch_type', 'stand', 'p_throws', 'plate_x', 'plate_z', 'sz_top',
             'sz_bot', 'balls', 'strikes', 'description', 'delta_run_exp',
             'estimated_woba_using_speedangle', 'events', 'bb_type']
+    _unique_labels(df, '_loc_dicts_from_cache')
     out = []
     for r in df[cols].itertuples(index=True):
         b, s = _fl(r.balls), _fl(r.strikes)
@@ -313,6 +330,7 @@ def _loc_terms(dicts, guts):
 def _rows_ordered(pk, df, y):
     """2021-2024: cache rows with game_pk, in order == pickle rows. Velocity
     re-verified on every row; a mismatch aborts (fail closed)."""
+    _unique_labels(df, '_rows_ordered')
     sub = df[df['game_pk'].notna()]
     if len(sub) != len(pk):
         sys.exit(f'{y}: cache rows {len(sub)} != pickle rows {len(pk)}')
@@ -334,6 +352,7 @@ def _rows_fingerprint(pk, df):
     """2025: greedy per-(date, pitcher) match on velocity (<= 0.25 mph) and
     plate coordinates (weighted distance < 0.5), one cache row per pickle
     row. Returns the cache row index or None per pickle row."""
+    _unique_labels(df, '_rows_fingerprint')
     dates = df['game_date'].astype(str).str.slice(0, 10).values
     names = [_str(v) for v in df['player_name'].values]
     vel = _col(df, 'release_speed')
@@ -388,7 +407,7 @@ def loc_map_for_season(y, pk, guts):
     if y == 2026:
         out = _loc_terms(pk, guts)
     else:
-        df = pickle.load(open(cache_path(y), 'rb'))
+        df = load_cache(y)
         rows = _rows_fingerprint(pk, df) if y == 2025 else _rows_ordered(pk, df, y)
         terms = _loc_terms(_loc_dicts_from_cache(df, y), guts)
         del df
