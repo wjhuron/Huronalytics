@@ -37,7 +37,7 @@ def main():
     ytr = np.concatenate([P[y]['target_xrv'].values for y in train])
     keep = np.isfinite(ytr)
     dY = P[Y]
-    pred = G.fit_predict(Xtr[keep], ytr[keep], G.design(dY, {}, feats), {}, 0)
+    pred = E.fit_avg(Xtr[keep], ytr[keep], G.design(dY, {}, feats))
     dY = dY.assign(stuff=-pred.astype('float32'))
     asg = E.TARGETS[str(Y)]['asg']; nm = E.name_map(Y)
     # Multi-word surnames and pitchers absent from _era_targets: every surname split over the season lines. An ambiguous key is

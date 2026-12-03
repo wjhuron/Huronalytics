@@ -2,7 +2,7 @@
 
 data/_era_internal_stuff.json scores season Y with a model fit on the other 2021-2025 seasons. In a projection backtest for target T, that model has seen T's pitches and outcomes whenever T is one of them,
 so the Stuff+ channel carries information from the target. Production never has this: the 2027 model never saw 2027. Here, for each T in 2022-2026 and each history season Y in T-3..T-1 (from 2021),
-the model is fit on 2021-2026 less Y and less T, the SHIPPED gate features, seed 0. Writes raw 's' and atom 's_r' by pitcher.
+the model is fit on 2021-2026 less Y and less T, the SHIPPED gate features, the mean of the production fits (E.fit_avg). Writes raw 's' and atom 's_r' by pitcher.
 Usage: PYTHONHASHSEED=0 python3 scripts/research/projection/pit_stuff_clean_build.py
 Output: data/_proj/_stuff_clean.json {T: {Y: {pid: {s, s_r, n}}}}
 """
@@ -28,7 +28,7 @@ for T in (2022, 2023, 2024, 2025, 2026):
         P = {y: G.prepare(frames[y], slopes, 'true') for y in train + [Y]}
         Xtr = pd.concat([G.design(P[y], {}, feats) for y in train], ignore_index=True)
         ytr = np.concatenate([P[y]['target_xrv'].values for y in train]); keep = np.isfinite(ytr)
-        dY = P[Y]; pred = G.fit_predict(Xtr[keep], ytr[keep], G.design(dY, {}, feats), {}, 0)
+        dY = P[Y]; pred = E.fit_avg(Xtr[keep], ytr[keep], G.design(dY, {}, feats))
         dY = dY.assign(stuff=-pred.astype('float32'))
         dY = dY.assign(atom=G.atoms(dY, G.anchors_for(dY)))
         nm = E.name_map(Y); rec = {}

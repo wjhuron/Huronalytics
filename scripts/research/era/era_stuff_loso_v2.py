@@ -41,6 +41,11 @@ def name_map(season):
         del m[lf]
     return m
 
+def fit_avg(X, y, Xq):
+    """Mean of the production fits (train_stuff.FIT_SEEDS), as a v21 grade is."""
+    return np.mean([G.fit_predict(X, y, Xq, {}, s) for s in G.T.FIT_SEEDS], axis=0)
+
+
 def main():
     frames = {y: G.load_frame(y) for y in SEASONS}
     G.set_arm_side_sign(list(frames.values()))
@@ -57,7 +62,7 @@ def main():
         keep = np.isfinite(ytr)
         dY = P[Y]
         XY = G.design(dY, {}, feats)
-        pred = G.fit_predict(Xtr[keep], ytr[keep], XY, {}, 0)
+        pred = fit_avg(Xtr[keep], ytr[keep], XY)
         dY = dY.assign(stuff=-pred.astype('float32'))
         asg = TARGETS[str(Y)]['asg']; nm = name_map(Y)
         rec, unmatched = {}, 0
