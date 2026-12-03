@@ -68,7 +68,14 @@ def savant_tags(season):
     if not os.path.exists(path):
         raise SystemExit(f'missing {path}; run the statcast pull for {season} first')
     sc = pd.read_pickle(path)
-    sc = sc[['game_pk', 'at_bat_number', 'pitch_number', 'pitch_type']].dropna()
+    # Savant numbers automatic balls and strikes as pitches; the feed, and so the sheet PitchID, does not.
+    # Drop them and renumber each plate appearance 1..N, or every pitch after one takes its neighbour's tag
+    # (2026: 228 pitches, velocity off by more than 1 mph; none after the renumbering).
+    sc = sc[~sc['description'].fillna('').str.contains('automatic')]
+    sc = sc[['game_pk', 'at_bat_number', 'pitch_number', 'pitch_type']].dropna(subset=['game_pk', 'at_bat_number', 'pitch_number'])
+    sc = sc.sort_values(['game_pk', 'at_bat_number', 'pitch_number'])
+    sc['pitch_number'] = sc.groupby(['game_pk', 'at_bat_number']).cumcount() + 1
+    sc = sc.dropna(subset=['pitch_type'])
     sc['pitch_type'] = sc.pitch_type.replace({'KC': 'CU', 'FO': 'FS'})
     pid = (sc.game_pk.astype(int).astype(str) + '_' +
            sc.at_bat_number.astype(int).astype(str).str.zfill(3) + '_' +
