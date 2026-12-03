@@ -87,7 +87,7 @@ H_GRADES = {'bbPlus': 'bbPlusNoBat', 'ctPlus': 'ctPlus', 'sdPlus': 'sdPlus', 'pr
 # No pitch counts twice: one row per PitchID (a repeated PitchID stops the run), and a pitcher with more NEW pitches than
 # the pool holds stops the run.
 RETAG_CACHE = os.path.join(DATA, '_milb2026', 'new_tab_stuff.json')
-RETAG_FORMAT = 3
+RETAG_FORMAT = 4
 # Since 2026-11-30 (per Wally) the re-tag reads EVERY scratch tab of the workbook (pipeline.fetch.SCRATCH_TABS: NEW and R5),
 # so a pitcher re-tagged in the R5 tab gets his re-tagged grades on the Rule 5 tabs. Each tab is graded as its own frame,
 # because a pitcher's fastball reference comes from his own rows on that tab. A pitcher on two tabs takes the LAST tab in
@@ -276,7 +276,7 @@ def rule5_players(path, pool_ids, lines):
 
 
 def grade_new_tab(new_rows, tab='NEW'):
-    """{mlbId: {'name', 'n', 'g': [[pitch type, Stuff+, Loc+ group, Loc+], ...]}} for each NEW-tab pitcher's Triple-A
+    """{mlbId: {'name', 'n', 'g': [[pitch type, Stuff+, Loc+ group, Loc+, velocity], ...]}} for each NEW-tab pitcher's Triple-A
     regular-season pitches, graded here on the tab's pitch types. Both grades are unrounded and on the MLB scale.
     A pitcher is identified through the game: (gamePk, name) in the corpus player table, never by name alone."""
     import csv
@@ -322,7 +322,7 @@ def grade_new_tab(new_rows, tab='NEW'):
         for p in pl:
             lc = ctx['loc_cont_fn'](p)
             g.append([p.get('Pitch Type'), s_cont.get(str(p.get('PitchID') or '')),
-                      ctx['loc_group_fn'](p) if lc is not None else None, lc])
+                      ctx['loc_group_fn'](p) if lc is not None else None, lc, P.sf(p.get('Velocity'))])
         out[mid] = {'name': pl[-1]['Pitcher'], 'n': len(pl), 'g': g}
     return out
 
@@ -334,15 +334,20 @@ def retag_means(grades, shift):
     mean = lambda v: sum(v) / len(v) if v else None
     out = {}
     for mid, e in grades.items():
-        s, sA, l, lA = [], [], [], []
-        for pt, sg, grp, lc in e['g']:
+        s, sA, l, lA, fb = [], [], [], [], []
+        for pt, sg, grp, lc, velo in e['g']:
+            if pt in ('FF', 'SI') and velo is not None:
+                fb.append(velo)
             if pt and sg is not None:
                 s.append(int(round(sg))); sA.append(int(round(sg - shift['stuff'].get(pt, 0.0))))
             if grp is not None and lc is not None:
                 l.append(int(round(lc))); lA.append(int(round(lc - shift['loc'].get(str(grp), 0.0))))
         if s:
             out[mid] = {'stuff': mean(s), 'stuffAAA': mean(sA), 'loc': round(mean(l), 1) if l else None,
-                        'locAAA': round(mean(lA), 1) if lA else None, 'n': e['n'], 'graded': len(s), 'name': e['name']}
+                        'locAAA': round(mean(lA), 1) if lA else None,
+                        # every FF and SI together, the rule of process_data and the cards (1 decimal, as the pool stores it)
+                        'fbVelo': round(mean(fb), 1) if fb else None,
+                        'hasVelo': any(x[4] is not None for x in e['g']), 'n': e['n'], 'graded': len(s), 'name': e['name']}
     return out
 
 
@@ -641,6 +646,10 @@ def main():
                     rt = None
                 if rt:
                     row.update(stuffScorePool=row['stuffScore'], stuffScore=rt['stuff'], stuffSource=retag_src[str(mid)] + ' tab', stuffPitches=rt['graded'])
+                    # FB Velo follows the re-tagged pitch types too; no FF or SI there means no value. An entry that
+                    # carries no velocity at all keeps the pool's FB Velo.
+                    if rt['hasVelo']:
+                        row.update(fbVeloPool=row['fbVelo'], fbVelo=rt['fbVelo'])
                     if rt.get('loc') is not None:
                         row.update(locPlusPool=row['locPlus'], locPlus=rt['loc'])
                     # Pitcher+ on the pool's Triple-A baseline, with the re-tagged grades on the Triple-A scale in place of the pool's

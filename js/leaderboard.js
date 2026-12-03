@@ -334,8 +334,8 @@ const COLUMNS = {
     .concat([runs('hBatRuns', 'Bat', 'hdWAR batting runs (2026).'), runs('hBsrRuns', 'BsR', 'hdWAR baserunning runs (2026).'),
              runs('hFldRuns', 'Fld', 'hdWAR fielding runs (2026, Savant fielding run value).'), runs('hPosRuns', 'Pos', 'hdWAR positional runs (2026).')])
     .concat(picks('fa_skills', [[H, 'wOBA'], [H, 'xwOBA'], [H, 'xSLG'], [HB, 'avgEVAll'], [HB, 'ev95'], [HB, 'hardHitPct'], [HB, 'barrelPct'],
-                                [HB, 'airPullPct'], [HB, 'bbPlus'], [H, 'bbPct'], [H, 'kPct'], [HS, 'chasePct'], [HS, 'izContactPct'], [HS, 'sdPlus'],
-                                [HS, 'ctPlus'], [H, 'processPlus'], [HT, 'batSpeed'], [H, 'sprintSpeed']]))
+                                [HB, 'airPullPct'], [H, 'bbPct'], [H, 'kPct'], [HS, 'chasePct'], [HS, 'izContactPct'], [HB, 'bbPlus'],
+                                [HS, 'ctPlus'], [HS, 'sdPlus'], [H, 'processPlus'], [HT, 'batSpeed'], [H, 'sprintSpeed']]))
     .concat(picks('projected', [[H, 'hpWARtot'], [H, 'hpWAR'], [H, 'hpWAR_pt'], [H, 'hpWAR3'], [H, 'hpWAR5']]));
   COLUMNS.faHitters[COLUMNS.faHitters.indexOf(COLUMNS.faHitters.filter(function (c) { return c.key === 'hBatRuns'; })[0])].sectionStart = true;
   // AAA Free Agents tabs (2026-11-29, per Wally): unsigned players of the offseason sheet with 2026 Triple-A Statcast
@@ -351,7 +351,7 @@ const COLUMNS = {
     return keys.map(function (k, i) { return anyPick(tabs, k, group, i === 0); });
   }
   var fbVelo = { key: 'fbVelo', label: 'FB Velo', format: Utils.formatDecimal(1), sortType: 'numeric', group: 'fa_aaa_skills',
-    desc: 'Average velocity (mph) of his primary fastball in Triple-A. Ranked against the MLB pool, like Stuff+ and Loc+ here: a pitch is the same pitch at any level.' };
+    desc: 'Average velocity (mph) of every four-seam fastball and sinker he threw in Triple-A, together. A pitcher with only one of the two gets the average of that one; a pitcher with neither gets no value. For a pitcher in a scratch tab of the MiLB2026 workbook, it is on the re-tagged pitch types. Ranked against the MLB pool, like Stuff+ and Loc+ here: a pitch is the same pitch at any level.' };
   var aaaRole = Object.assign({}, role, { desc: 'SP when more than half of his Triple-A games were starts (GS / G), RP if not: the rule of the Pitchers tabs, on the Triple-A line shown here.' });
   var aaaPos = Object.assign({}, hpos, { desc: 'Position as the offseason sheet lists him.' });
   var PT = [P, PS, PB, 'pitchMetrics'], HTABS = [H, HB, HS, HT];
@@ -383,7 +383,7 @@ const COLUMNS = {
       return c.key !== 'xWRCplus' ? c : Object.assign({}, c, { desc: 'wRC+ from expected wOBA, on the Triple-A scale: 100 is the Triple-A average. It is 100 plus the Triple-A wRC+ per point of wOBA times his xwOBA against the Triple-A mean, so it ranks exactly as xwOBA does. The MLB formula reads a Triple-A line about 17 points high and is not used here.' });
     }))
     .concat(anyPicks(HTABS, 'fa_aaa_skills', ['wOBA', 'xwOBA', 'xSLG', 'ev95', 'hardHitPct', 'barrelPct', 'chasePct', 'whiffPct',
-                                              'izContactPct', 'bbPlus', 'sdPlus', 'ctPlus', 'processPlus', 'batSpeed']).map(function (c) {
+                                              'izContactPct', 'bbPlus', 'ctPlus', 'sdPlus', 'processPlus', 'batSpeed']).map(function (c) {
       // The four grades read 100 = the Triple-A average here (the AAA card's rule), not 100 = MLB average.
       if (['bbPlus', 'sdPlus', 'ctPlus', 'processPlus'].indexOf(c.key) === -1) return c;
       return Object.assign({}, c, { desc: c.label + ' on the Triple-A scale: 100 is the Triple-A average, as on the AAA cards. The MLB-scale grade is divided by the Triple-A mean of that grade.' + (c.key === 'bbPlus' ? ' It carries no bat-speed prior, because Triple-A bat tracking covers few swings.' : '') });
