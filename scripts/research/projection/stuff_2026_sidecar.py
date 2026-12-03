@@ -24,11 +24,36 @@ import era_stuff_loso_v2 as E
 G = E.G
 OUT = os.path.join(ROOT, 'data', '_proj', 'stuff_2026_loso.json')
 
+# The stored 2026 frame keys pitchers by name. It holds reliever Luis García under the name of the hitter Luis García Jr. and two
+# Yunior Martes under one name. (frame name, team) -> (own name, MLB id, height in inches from the MLB Stats API, 2026-12-03).
+# The own name also separates the two fastball references. Every other (name, team) pair agrees with the leaderboard mlbId.
+SAME_NAME = {
+    ('García Jr., Luis', 'NYM'): ('García, Luis', 472610, 74),
+    ('García Jr., Luis', 'MIN'): ('García, Luis', 472610, 74),
+    ('Marte, Yunior', 'CIN'): ('Marte, Yunior (628708)', 628708, 74),
+    ('Marte, Yunior', 'SFG'): ('Marte, Yunior (805074)', 805074, 78),
+}
+
+
+def split_same_name(d):
+    """Give each SAME_NAME row its own pitcher name and height. Stops if a pair is not in the frame."""
+    H = G.height_map()
+    name = d['pitcher'].astype(object)
+    for (n, t), (own, _pid, ht) in SAME_NAME.items():
+        m = (d['pitcher'] == n) & (d['team'] == t)
+        if not m.any():
+            raise SystemExit(f'SAME_NAME pair {n} / {t} is not in the 2026 frame: the frame was rebuilt, check the table')
+        name[m] = own
+        H[own] = float(ht)
+        print(f'  {n} / {t}: {int(m.sum())} pitches -> {own}')
+    return d.assign(pitcher=name)
+
 
 def main():
     Y = 2026
     train = [2021, 2022, 2023, 2024, 2025]
     frames = {y: G.load_frame(y) for y in train + [Y]}
+    frames[Y] = split_same_name(frames[Y])
     G.set_arm_side_sign(list(frames.values()))
     feats = G.variant_feats({})
     slopes = G.fit_vaa_slopes([frames[y] for y in train])
@@ -52,7 +77,7 @@ def main():
             extra[k] = r['id']
     for k in amb:
         del extra[k]
-    nm = {**extra, **nm}
+    nm = {**extra, **nm, **{own.lower(): pid for own, pid, _h in SAME_NAME.values()}}
     rec, unmatched = {}, []
     dates = dY['date'].astype(str).str[:10]
     for name, g in dY.groupby('pitcher'):
