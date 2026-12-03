@@ -176,6 +176,7 @@ SEASON_RELEASED = {
     658551: ('Junior Fernández', 'MIL', 'RHRP', '2026-07-16'),      # then Sultanes de Monterrey 2026-08-04
     674944: ('Sean Guenther', 'DET', 'LHRP', '2026-07-31'),
     678226: ('Daysbel Hernández', 'ATL', 'RHRP', '2026-07-07'),
+    628708: ('Yunior Marte', 'PIT', 'RHRP', '2026-07-04'),          # not 805074, the Giants reliever of the same name
     686763: ('Gunner Mayer', 'SEA', 'RHRP', '2026-08-22'),
     606160: ('Rafael Montero', 'NYY', 'RHRP', '2026-08-10'),
     686745: ('Zach Peek', 'NYM', 'RHRP', '2026-09-09'),
