@@ -37,7 +37,7 @@ def build_inputs():
         print('stuff_v21 inputs already present')
         return
     os.makedirs(PRED, exist_ok=True)
-    frames = {y: PG.mid(G.load_frame(y), y) for y in NB.YEARS}
+    frames = {y: PG.mid(PG.frame(y), y) for y in NB.YEARS}
     G.set_arm_side_sign(list(frames.values()))
     feats = G.variant_feats({})
     for Y in NB.YEARS:

@@ -506,8 +506,17 @@ def build_harm():
     print(f'  2025H: {len(d)} rows, {time.time()-t0:.0f}s', flush=True)
 
 
-def load_frame(key):
+FRONT_PLANE = {str(y) for y in range(2021, 2026)}   # plate_z as stored: front of the plate (2026 is midpoint)
+
+
+def load_frame(key, plane='mid'):
+    """The season frame. plate_z of 2021-2025 is moved from the front of the plate to the midpoint at
+    load (Stuff+ v21, train_stuff.prior_to_midpoint); the stored pickles stay as built. plane='front'
+    returns them as stored, for the scripts that measured the plane itself."""
     d = pd.read_pickle(season_path(key))
+    if plane == 'mid' and str(key)[:4] in FRONT_PLANE:
+        d['plate_z'] = (d['plate_z'].astype('float64') + T.PLANE_DY_FT
+                        * np.tan(np.radians(d['vaa_raw'].astype('float64')))).astype('float32')
     for c in d.columns:
         if d[c].dtype == np.float64 and c not in F64:
             d[c] = d[c].astype('float32')
