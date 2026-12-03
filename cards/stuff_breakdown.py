@@ -135,13 +135,16 @@ def build_frame(rows, roc_rows, arm_prior):
 
 
 # ── model choice, exactly as CI scores the pitch ─────────────────────────
-def model_for(B, pitcher, level, has_arm):
+def model_for(B, pitcher, level, has_arm, team=None):
     """(booster, feature list, key). MLB: the fold model that held the
-    pitcher out (fold 0 for arms newer than the bundle). ROC: the full
+    pitcher out (the full model for arms newer than the bundle). ROC: the full
     model. No arm angle after the chain: the no-arm companion."""
     if level == 'MLB':
-        fold_of = {pp: k for k, ps in enumerate(B['fold_pitchers']) for pp in ps}
-        k = fold_of.get(pitcher, 0)
+        k = T.bundle_folds(B).get(pitcher, team)
+        if k is None:
+            m = B['model'] if has_arm else B['model_na']
+            booster = m.get_booster()
+            return booster, booster.feature_names, 'full' if has_arm else 'na_full'
         m = (B['fold_models'] if has_arm else B['fold_models_na'])[k]
         key = f"{'fold' if has_arm else 'na_fold'}{k}"
     else:
@@ -460,7 +463,7 @@ def main():
         sys.exit(f'No {pitch_type} for {pitcher} in {lo_d}..{hi_d}. Pitch types there: {types or "none"}')
 
     has_arm = bool(df.loc[df['pitcher'] == pitcher, 'arm_angle'].notna().any())
-    booster, feats, key = model_for(B, pitcher, level, has_arm)
+    booster, feats, key = model_for(B, pitcher, level, has_arm, df.loc[df['pitcher'] == pitcher, 'team'].iloc[-1])
     scale = (league if has_arm else na_league).get(pitch_type)
     if not scale or not scale.get('sd'):
         sys.exit(f'No anchor scale for {pitch_type} in the bundle')

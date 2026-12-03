@@ -5364,16 +5364,15 @@ def _scratch_stuff_scores(norm_by_pitcher, k_shrink=None, shift=None, cont_out=N
     # _roc_predict). Before it, CI graded those rows with the full model, which
     # saw a fold pitcher's MLB results: on 485 Triple-A pitchers the gap to his
     # own fold followed his MLB luck (r .40, SE .04; mean abs .56 points).
-    # CI grades the MLB rows of a pitcher newer than the bundle with fold 0;
-    # the card uses the full model for him (mean abs gap .53 at pitcher level).
-    _folds = bundle.get('fold_pitchers') or []
-    _fold_of = {pp: k for k, ps in enumerate(_folds) for pp in ps}
+    # Since v21 CI takes it for the MLB rows of a pitcher newer than the bundle
+    # too (fold 0 before), and both find the fold by MLB id (FoldLookup).
+    _fold_of = _sv.bundle_folds(bundle)
     # the anchor scales CI graded the Sheets column with (live, re-derived
     # every run), not the bundle's retrain-day ones, which left 11% of atoms
     # one point off the sheet (2026-09-23)
     _league, _na_league = _sv.live_scales(bundle)
     for pitcher, sub in df.groupby('pitcher'):
-        _fi = _fold_of.get(pitcher)
+        _fi = _fold_of.get(pitcher, sub['team'].iloc[-1])
         # after the fills, not the raw sheet column: a pitcher with a
         # prior-season slot is scored by the full model, as in CI
         has_arm = bool(sub['arm_angle'].notna().any())

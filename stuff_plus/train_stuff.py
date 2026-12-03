@@ -280,7 +280,20 @@ HEIGHT_CLIP = (70.0, 80.0)
 # bundle the new columns move a pitcher x pitch grade by sd .48 points, Colorado staff
 # +.80 on average and sweepers +2 to +4. The version changes because a bundle trained
 # on the old columns must not score the new ones.
-BUNDLE_VERSION = 'v20'     # v19 design, every input neutral (see the v20 note at the imports)
+#
+# v21 (2026-12-02, per Wally) = the v20 design with three changes to how it is fit and looked up.
+# (1) Plate height is on ONE plane. Savant's MLB plate_z is at the FRONT of the plate (y = 17/12 ft)
+#     in 2021-2025 and at the MIDPOINT (8.5/12) in 2026, so the training seasons read about .08 ft
+#     high against the season they grade. prior_to_midpoint() converts them at load, pitch by pitch,
+#     and NVAA_SLOPES is refit on the result. Gate v2, three seeds, five pairs: a tie (+.0004 raw,
+#     +.0002 rendered, SE .0008; scripts/research/stuff/stuff_platez_plane_gate.py). Adopted because
+#     the mixed planes are wrong, not for a measured gain.
+# (2) Every model is the mean of FIT_SEEDS fits. One fit moves a 2026 pitcher by SD .66 points
+#     between two retrains on the same data, the mean of three by .38
+#     (scripts/research/stuff/stuff_fit_count_prod.py).
+# (3) A pitcher finds his fold by MLB id (FoldLookup), and an MLB pitcher in no fold takes the full
+#     model, the rule of the cards and of the ROC / AAA / NEW rows since 2026-11-29.
+BUNDLE_VERSION = 'v21'
 
 # Bundle FRESHNESS (2026-09-23). The version string guards the config, not
 # the data: a retrain on more data keeps the version, so the local
@@ -404,11 +417,17 @@ def load_heights(path=HEIGHTS_PATH):
 # run 1.050-1.064. A bundle trained on the old constants must not be scored on these:
 # they ship with the v18 retrain only. The site's nVAA column uses its own live
 # slopes (process_data vaaRegressions) and is not affected.
+# REFIT 2026-12-02 (v21) on 2021-2026 pooled, 4,250,386 pitches, with EVERY season on the MIDPOINT plane
+# (prior_to_midpoint) and on the neutral VAA that the model reads. The "Savant-plane" claim above is wrong
+# for 2021-2025: those seasons were on the front plane. Against the v18 values the slopes move by -.008 to
+# +.003 and the mean PlateZ by -.05 to -.12 ft, so nVAA moves by a per-type constant of -.05 to -.12 deg
+# (per-pitch SD beyond it .003-.007). Single-season FF slopes run 1.040-1.054. Script:
+# scripts/research/stuff/stuff_nvaa_refit_midpoint.py. They ship with the v21 retrain only.
 NVAA_SLOPES = {
-    'CH': (1.0526, 1.8172), 'CU': (0.9944, 1.8093), 'FC': (1.1666, 2.4003),
-    'FF': (1.0594, 2.8117), 'FS': (1.0589, 1.7071), 'KC': (0.9659, 1.7570),
-    'SI': (1.1000, 2.3588), 'SL': (1.1095, 1.8725), 'ST': (1.1317, 1.9745),
-    'SV': (1.0251, 1.8598),
+    'CH': (1.0481, 1.7402), 'CU': (0.9978, 1.7090), 'FC': (1.1619, 2.3355),
+    'FF': (1.0517, 2.7619), 'FS': (1.0539, 1.6349), 'KC': (0.9628, 1.6375),
+    'SI': (1.0959, 2.2987), 'SL': (1.1058, 1.7895), 'ST': (1.1346, 1.9018),
+    'SV': (1.0221, 1.7527),
 }
 # velo_diff is masked (None) on these types — see adoption note 2 above.
 #
@@ -508,6 +527,135 @@ def _params_for(X):
 # handled by qualification gates at render time, not by bending the numbers.
 # Historical value: K_SHRINK was 100 through 2026-07-18.
 K_SCALE, K_SHRINK, QUAL_N = 10, 0, 50
+
+# The seeds whose fits are averaged into one model. The seed-to-seed spread follows 1/sqrt(N) and has
+# no interior optimum, so three is a CONVENTION: it cuts the retrain-to-retrain move from SD .66 to
+# .38 points at three times the fit time.
+FIT_SEEDS = (0, 1, 2)
+
+
+def _merge_fits(models):
+    """One XGBRegressor that predicts the mean of `models`: the trees of every fit, with each leaf
+    divided by the number of fits. An ordinary booster, so predict, SHAP and every reader of the
+    bundle work on it as they did on a single fit."""
+    if len(models) == 1:
+        return models[0]
+    n = len(models)
+    js = [json.loads(bytes(m.get_booster().save_raw('json'))) for m in models]
+    base = js[0]
+    scores = {j['learner']['learner_model_param']['base_score'] for j in js}
+    if len(scores) != 1:
+        raise RuntimeError(f'the fits have different base scores {scores}; they cannot be merged')
+    trees, info = [], []
+    for j in js:
+        m = j['learner']['gradient_booster']['model']
+        for t in m['trees']:
+            t['id'] = len(trees)
+            t['split_conditions'] = [c / n if lc == -1 else c
+                                     for c, lc in zip(t['split_conditions'], t['left_children'])]
+            t['base_weights'] = [w / n for w in t['base_weights']]
+            trees.append(t)
+        info += m['tree_info']
+    m = base['learner']['gradient_booster']['model']
+    m['trees'], m['tree_info'] = trees, info
+    m['iteration_indptr'] = list(range(len(trees) + 1))
+    m['gbtree_model_param']['num_trees'] = str(len(trees))
+    out = xgb.XGBRegressor(**dict(models[0].get_params(), n_estimators=len(trees)))
+    out.load_model(bytearray(json.dumps(base).encode()))
+    return out
+
+
+def _fit(Xd, yd):
+    """The mean of FIT_SEEDS fits on (Xd, yd), as one model. Checked against the fits themselves."""
+    fits = []
+    for seed in FIT_SEEDS:
+        mm = xgb.XGBRegressor(**_params_for(Xd), random_state=seed)
+        mm.fit(Xd, yd)
+        fits.append(mm)
+    out = _merge_fits(fits)
+    head = Xd.iloc[:20000]
+    gap = float(np.abs(out.predict(head) - np.mean([m.predict(head) for m in fits], axis=0)).max())
+    if not gap < 1e-5:
+        raise RuntimeError(f'the merged model is {gap:.2e} off the mean of its fits')
+    return out
+
+
+# Savant's plate_z plane: front of the plate in 2021-2025, midpoint in 2026 (and in the sheets).
+PLANE_DY_FT = (17.0 - 8.5) / 12.0
+
+
+def prior_to_midpoint(season_pitches):
+    """Move a 2021-2025 season's PlateZ from the front of the plate to the midpoint, in place:
+    mid = front + PLANE_DY_FT x tan(VAA), on the TRACKED approach angle (the ball's real path).
+    '_z_plane' marks a converted pitch, so a second call changes nothing."""
+    n, tot = 0, 0.0
+    for p in season_pitches:
+        if p.get('_z_plane') == 'mid':
+            continue
+        z, v = sf(p.get('PlateZ')), sf(_NM.raw_metric(p, 'VAA'))
+        if z is None or v is None:
+            continue
+        d = PLANE_DY_FT * float(np.tan(np.radians(v)))
+        p['PlateZ'], p['_z_plane'] = z + d, 'mid'
+        n += 1
+        tot += d
+    if n < 0.95 * len(season_pitches):
+        sys.exit(f'ABORT: only {n} of {len(season_pitches)} prior pitches have PlateZ and VAA for the plane conversion')
+    print(f'  PlateZ to the midpoint plane: {n} pitches, mean shift {tot / n:+.4f} ft')
+    return season_pitches
+
+
+MLB_IDS_PATH = os.path.join(DATA, 'mlb_id_cache.json')
+
+
+class FoldLookup:
+    """The fold that held a pitcher out, or None (he is in no fold: the full model). By MLB id where
+    (name, team) has one, because two pitchers can share a name and a pipeline rename moves a name
+    (García, 2026-11-28 to 12-02: his own results graded him). By name where there is no id, and for a
+    bundle or a training row that has none."""
+
+    def __init__(self, fold_pitchers, fold_ids=None, fold_noid=()):
+        self.by_name = {p: k for k, ps in enumerate(fold_pitchers or []) for p in ps}
+        self.by_id = {str(i): k for i, k in (fold_ids or {}).items()}
+        self.noid = set(fold_noid)
+        self.ids = load_mlb_ids() if self.by_id else {}
+        self._told = set()
+
+    def get(self, name, team=None):
+        i = self.ids.get(f'{name}|{team}')
+        if i is None or not self.by_id:
+            return self.by_name.get(name)
+        if str(i) in self.by_id:
+            return self.by_id[str(i)]
+        if name in self.noid:
+            return self.by_name.get(name)
+        if name in self.by_name and (name, team) not in self._told:
+            self._told.add((name, team))
+            print(f'  fold lookup: {name} ({team}) has id {i}, which is in no fold, and the name is in fold '
+                  f'{self.by_name[name]}: graded by the full model. If this is the same person, his id changed '
+                  'since the retrain: check data/mlb_id_cache.json')
+        return None
+
+    def array(self, names, teams):
+        """Fold index per row, -1 for no fold."""
+        memo = {}
+        out = np.empty(len(names), dtype=int)
+        for j, key in enumerate(zip(names, teams)):
+            if key not in memo:
+                k = self.get(*key)
+                memo[key] = -1 if k is None else k
+            out[j] = memo[key]
+        return out
+
+
+def load_mlb_ids(path=MLB_IDS_PATH):
+    with open(path) as f:
+        return json.load(f)
+
+
+def bundle_folds(bundle):
+    return FoldLookup(bundle.get('fold_pitchers'), bundle.get('fold_ids'), bundle.get('fold_noid') or ())
+
 
 def sf(x):
     try: return float(x)
@@ -1156,10 +1304,11 @@ def main():
             LG_WOBA, WOBA_SCALE = _lg26, _sc26
             return d[d['target_xrv'].notna()].reset_index(drop=True)
 
-        p25 = pickle.load(open(PRIOR_PKL, 'rb'))
+        p25 = prior_to_midpoint(pickle.load(open(PRIOR_PKL, 'rb')))
         prior_years = [2025]
         prior_dfs = [_build_with_guts(_harmonize_tags(p25, pitches),
                                       PRIOR_LG_WOBA, PRIOR_WOBA_SCALE)]
+        del p25
         print(f'  + {len(prior_dfs[0])} prior-season (2025) training pitches')
         # 2021-24 volume prior (see HIST_YEARS note above). No tag
         # harmonization: public tags never enter the agnostic model.
@@ -1168,7 +1317,7 @@ def main():
             if not os.path.exists(_pkl):
                 print(f'  ({_yr} training pickle missing — skipped)')
                 continue
-            _d = _build_with_guts(pickle.load(open(_pkl, 'rb')), *HIST_GUTS[_yr])
+            _d = _build_with_guts(prior_to_midpoint(pickle.load(open(_pkl, 'rb'))), *HIST_GUTS[_yr])
             prior_dfs.append(_d)
             prior_years.append(_yr)
             print(f'  + {len(_d)} prior-season ({_yr}) training pitches')
@@ -1215,14 +1364,24 @@ def main():
     # scoring inflated descriptive r from 0.22 to 0.42 by absorbing pitcher
     # luck through his unique feature cluster (median 2.7, p90 8 Stuff+ pts on
     # qualified units) — the shipped number must come from the validated path.
-    groups = df['pitcher'].values
+    # Groups are MLB ids where (name, team) has one, names where not, so one person is one group.
+    if B is None:
+        _ids = load_mlb_ids()
+        _pid = [_ids.get(f'{a_}|{b_}') for a_, b_ in zip(df['pitcher'], df['team'])]
+        groups = np.array([str(i_) if i_ is not None else n_ for i_, n_ in zip(_pid, df['pitcher'])], dtype=object).astype(str)
+        fold_noid = sorted({n_ for i_, n_ in zip(_pid, df['pitcher']) if i_ is None})
+        print(f'  fold groups: {len(set(groups))} pitchers, {len(fold_noid)} by name with no MLB id {fold_noid[:5]}')
+        folds_of = None
+    else:
+        folds_of = bundle_folds(B)
+    fold_ids = {}
+
     def _oof_predict(Xd, feats=None, n_splits=8):
         """Returns (-oof, fold_models, fold_pitchers). The fitted fold models
         + their test-fold pitcher lists are saved in the bundle so
         --score-only runs can reproduce leakage-free OOF scoring without
         retraining (each model scores exactly the pitchers it never saw)."""
         oof = np.full(len(y), np.nan)
-        pp = _params_for(Xd)
         Xp, yp = None, None
         if df_prior is not None:
             Xp = design(df_prior, feats or BASE_FEATS).reindex(columns=Xd.columns, fill_value=0)
@@ -1234,34 +1393,42 @@ def main():
                 ytr = np.concatenate([y[tr], yp])
             else:
                 Xtr, ytr = Xd.iloc[tr], y[tr]
-            mm = xgb.XGBRegressor(**pp); mm.fit(Xtr, ytr); oof[te] = mm.predict(Xd.iloc[te])
+            mm = _fit(Xtr, ytr); oof[te] = mm.predict(Xd.iloc[te])
             fold_models.append(mm)
-            fold_pitchers.append(sorted(set(groups[te])))
+            fold_pitchers.append(sorted(set(df['pitcher'].values[te])))
+            for g_ in set(groups[te]):
+                if g_.isdigit():
+                    fold_ids[g_] = len(fold_models) - 1
+            print(f'    fold {len(fold_models)}/{n_splits} fit ({len(FIT_SEEDS)} seeds)', flush=True)
         return -oof, fold_models, fold_pitchers
 
-    def _cached_oof(Xd, models, fold_pitchers):
+    def _cached_oof(Xd, models, full):
         """Score with the bundle's fold models: each pitcher goes to the fold
-        that held him out (his data never trained that model); pitchers new
-        since the retrain default to fold 0 (they were in NO fold's training
-        set, so any fold model is leakage-free for them)."""
-        fold_of = {p: k for k, ps in enumerate(fold_pitchers) for p in ps}
-        pf = np.array([fold_of.get(p, 0) for p in groups])
+        that held him out (his data never trained that model). A pitcher in no
+        fold takes the full model, the rule the cards and the ROC / AAA / NEW
+        rows already use: the full model never saw his 2026 rows, so it is as
+        leakage-free for him as a fold model, and it trained on more data. Until
+        v21 he took fold 0."""
+        pf = folds_of.array(df['pitcher'], df['team'])
         out = np.full(len(Xd), np.nan)
         for k, mm in enumerate(models):
             mask = pf == k
             if mask.any():
                 out[mask] = mm.predict(Xd[mask])
-        n_new = int((~np.isin(groups, list(fold_of))).sum())
+        new = pf == -1
+        n_new = int(new.sum())
         if n_new:
+            out[new] = full.predict(Xd[new])
             print(f'  score-only: {n_new} pitches from pitchers newer than the '
-                  f'bundle (scored leakage-free by fold 0)')
+                  f'bundle (scored by the full model)')
         return -out
 
     if B is not None:
-        df['stuff_raw'] = _cached_oof(X, B['fold_models'], B['fold_pitchers'])
+        df['stuff_raw'] = _cached_oof(X, B['fold_models'], B['model'])
         model = B['model']
     else:
         df['stuff_raw'], fold_models, fold_pitchers = _oof_predict(X)
+        folds_of = FoldLookup(fold_pitchers, fold_ids, fold_noid)
 
         # full-data model: kept in the bundle for scoring pitches outside the
         # training set (ROC is scored with this full model, and with the no-arm
@@ -1271,7 +1438,7 @@ def main():
                           ignore_index=True) if df_prior is not None else X
         y_all = (np.concatenate([y, df_prior['target_xrv'].values])
                  if df_prior is not None else y)
-        model = xgb.XGBRegressor(**_params_for(X)); model.fit(X_all, y_all)
+        model = _fit(X_all, y_all)
 
     # Standardize at the PITCHER level (proper "+"-stat spread: SD=10 between
     # pitchers, not between pitches — averaging pitch-level z-scores collapses
@@ -1320,7 +1487,7 @@ def main():
         model_na = B['model_na']
         # MLB anchor distribution for ROC is also OOF, so the mu/sd the ROC
         # scores are ranked against carry no in-sample luck inflation.
-        df['raw_na'] = _cached_oof(Xna, B['fold_models_na'], B['fold_pitchers'])
+        df['raw_na'] = _cached_oof(Xna, B['fold_models_na'], B['model_na'])
     else:
         if df_prior is not None:
             Xna_all = pd.concat([Xna, design(df_prior, NOARM_FEATS).reindex(columns=Xna.columns, fill_value=0)],
@@ -1328,7 +1495,7 @@ def main():
             yna_all = np.concatenate([y, df_prior['target_xrv'].values])
         else:
             Xna_all, yna_all = Xna, y
-        model_na = xgb.XGBRegressor(**_params_for(Xna)); model_na.fit(Xna_all, yna_all)
+        model_na = _fit(Xna_all, yna_all)
         # MLB anchor distribution for ROC is also OOF, so the mu/sd the ROC scores
         # are ranked against carry no in-sample luck inflation. ROC pitches are not
         # in the training set, so model_na's predictions on ROC are truly OOS.
@@ -1465,9 +1632,7 @@ def main():
         # fold keeps the full model, which never saw him. Until this date every
         # ROC / AAA / NEW row took the full model, and for a fold pitcher the
         # gap followed his MLB luck (485 Triple-A pitchers: r .40, SE .04).
-        _fp_roc = B['fold_pitchers'] if B is not None else fold_pitchers
-        _fold_roc = {pp: k for k, ps in enumerate(_fp_roc) for pp in ps}
-        _pf_roc = roc_df['pitcher'].map(_fold_roc).to_numpy(dtype='float64')   # NaN: in no fold
+        _pf_roc = folds_of.array(roc_df['pitcher'], roc_df['team'])   # -1: in no fold
 
         def _roc_predict(Xd, full, folds, pf):
             raw = -full.predict(Xd)
@@ -1486,8 +1651,8 @@ def main():
                 columns=Xna.columns, fill_value=0)
             roc_df.loc[~_arm, '_raw'] = _roc_predict(
                 Xr_na, model_na, B['fold_models_na'] if B is not None else fold_models_na, _pf_roc[~_arm])
-        print(f'  ROC model rule: {int(np.isfinite(_pf_roc).sum())}/{len(roc_df)} pitches from '
-              f'{roc_df.loc[np.isfinite(_pf_roc), "pitcher"].nunique()} pitchers in a training fold '
+        print(f'  ROC model rule: {int((_pf_roc >= 0).sum())}/{len(roc_df)} pitches from '
+              f'{roc_df.loc[_pf_roc >= 0, "pitcher"].nunique()} pitchers in a training fold '
               f'(own fold model), the rest by the full model')
         # The anchor set must follow the model that produced the raw value.
         roc_df['_use_arm'] = _arm
@@ -1552,12 +1717,10 @@ def main():
     # displayed averages too — scored here (OOF fold discipline) instead of
     # inside the dump gate.
     _fm = B['fold_models'] if B is not None else fold_models
-    _fp = B['fold_pitchers'] if B is not None else fold_pitchers
     if len(df_extra):
         Xe = design(df_extra).reindex(columns=X.columns, fill_value=0)
-        _fold_of = {pp: k for k, ps in enumerate(_fp) for pp in ps}
-        _pf = np.array([_fold_of.get(pp, 0) for pp in df_extra['pitcher']])
-        raw_e = np.full(len(df_extra), np.nan)
+        _pf = folds_of.array(df_extra['pitcher'], df_extra['team'])
+        raw_e = -model.predict(Xe).astype('float64')          # in no fold: the full model
         for k, mm in enumerate(_fm):
             mask = _pf == k
             if mask.any():
@@ -1568,7 +1731,7 @@ def main():
         if _na_e.any():
             _fm_na = B['fold_models_na'] if B is not None else fold_models_na
             Xe_na = design(df_extra[_na_e], NOARM_FEATS).reindex(columns=Xna.columns, fill_value=0)
-            _r_na = np.full(int(_na_e.sum()), np.nan)
+            _r_na = -model_na.predict(Xe_na).astype('float64')
             _pf_na = _pf[_na_e]
             for k, mm in enumerate(_fm_na):
                 mask = _pf_na == k
@@ -1639,16 +1802,16 @@ def main():
     #    each pitch. Aggregated as Stuff+ is: the plain mean of the integer atoms. ──
     _rv = fill_arm_prior(build_df([_raw_view(p) for p in pitches]), arm_prior)
     _fmR = B['fold_models'] if B is not None else fold_models
-    _fpR = B['fold_pitchers'] if B is not None else fold_pitchers
     _fmR_na = B['fold_models_na'] if B is not None else fold_models_na
-    _foldR = {pp_: k for k, ps in enumerate(_fpR) for pp_ in ps}
-    _pfR = np.array([_foldR.get(pp_, 0) for pp_ in _rv['pitcher']])
+    _pfR = folds_of.array(_rv['pitcher'], _rv['team'])   # -1: in no fold, the full model
     _XR = design(_rv).reindex(columns=X.columns, fill_value=0)
     _rawR = np.full(len(_rv), np.nan)
     for k, mm in enumerate(_fmR):
         mask = _pfR == k
         if mask.any():
             _rawR[mask] = -mm.predict(_XR[mask])
+    if (_pfR == -1).any():
+        _rawR[_pfR == -1] = -model.predict(_XR[_pfR == -1])
     _naR = _rv['arm_angle'].isna().values
     if _naR.any():
         _XRn = design(_rv[_naR], NOARM_FEATS).reindex(columns=Xna.columns, fill_value=0)
@@ -1657,6 +1820,9 @@ def main():
             mask = _pfR[_naR] == k
             if mask.any():
                 _rn[mask] = -mm.predict(_XRn[mask])
+        _newR = _pfR[_naR] == -1
+        if _newR.any():
+            _rn[_newR] = -model_na.predict(_XRn[_newR])
         _eqR = _noarm_equiv(_rv.loc[_naR, 'pitch_type'], pd.Series(_rn, index=_rv.index[_naR]))
         _okR = np.isfinite(_eqR)
         _rawR[np.flatnonzero(_naR)[_okR]] = _eqR[_okR]
@@ -1725,6 +1891,7 @@ def main():
                          'features_na': list(Xna.columns),
                          'na_pt_scale': na_pt, 'na_ov_scale': na_ov,
                          'fold_models': fold_models, 'fold_pitchers': fold_pitchers,
+                         'fold_ids': fold_ids, 'fold_noid': fold_noid,
                          'fold_models_na': fold_models_na,
                          'arm_prior': arm_prior,
                          'trained_through': max((d for d in df['date'].dropna()), default='')}, f)
