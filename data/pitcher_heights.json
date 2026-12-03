@@ -58,6 +58,7 @@
 "Altavilla, Dan": 71.0,
 "Altermatt, Nick": 72.0,
 "Altuve, Jose": 66.0,
+"Alvarado, Cristian": 75.0,
 "Alvarado, Elvis": 78.0,
 "Alvarado, Jos\u00e9": 74.0,
 "Alvarez, Andrew": 75.0,
@@ -346,6 +347,7 @@
 "Cabrera, Edward": 77.0,
 "Cabrera, G\u00e9nesis": 74.0,
 "Cabrera, Jean": 72.0,
+"Cabrera, Jeisson": 74.0,
 "Cabrera, Jose": 75.0,
 "Cabrera, Oswaldo": 72.0,
 "Caglianone, Jac": 76.0,
@@ -661,6 +663,7 @@
 "Ellis, Duke": 74.0,
 "El\u00edas, Roenis": 73.0,
 "Emanuel, Kent": 76.0,
+"Emanuels, Stevie": 77.0,
 "Emerson, Colt": 72.0,
 "Encarnacion, Jerar": 76.0,
 "Encarnacion-Strand, Christian": 73.0,
@@ -2874,6 +2877,9 @@
 "Altuve, Jose": [
 514888
 ],
+"Alvarado, Cristian": [
+622459
+],
 "Alvarado, Elvis": [
 665660
 ],
@@ -3737,6 +3743,9 @@
 ],
 "Cabrera, Jean": [
 691893
+],
+"Cabrera, Jeisson": [
+678922
 ],
 "Cabrera, Jose": [
 703615
@@ -4683,6 +4692,9 @@
 ],
 "Emanuel, Kent": [
 592288
+],
+"Emanuels, Stevie": [
+669434
 ],
 "Emerson, Colt": [
 806068
@@ -10798,5 +10810,5 @@
 ]
 },
 "league_mean": 73.75,
-"n": 2697
+"n": 2700
 }
