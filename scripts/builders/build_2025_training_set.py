@@ -124,7 +124,12 @@ def load_statcast():
     if 'game_type' in df.columns:
         df = df[df['game_type'] == 'R']
     df['game_date'] = df['game_date'].astype(str).str[:10]
-    pickle.dump(df, open(STATCAST_CACHE, 'wb'))
+    # pybaseball concatenates day chunks without ignore_index, so the labels repeat (2023: 5,412 distinct
+    # labels for 720,684 rows). Number the rows, or a label lookup downstream mixes pitches.
+    df = df.reset_index(drop=True)
+    with open(STATCAST_CACHE + '.tmp', 'wb') as f:
+        pickle.dump(df, f)
+    os.replace(STATCAST_CACHE + '.tmp', STATCAST_CACHE)
     print(f'  cached {len(df)} public pitches')
     return df
 

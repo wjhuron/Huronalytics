@@ -22,7 +22,12 @@ def main():
     if 'game_type' in df.columns:
         df = df[df['game_type'] == 'R']
     df['game_date'] = df['game_date'].astype(str).str[:10]
-    pickle.dump(df, open(OUT, 'wb'))
+    # pybaseball concatenates day chunks without ignore_index, so the labels repeat (2023: 5,412 distinct
+    # labels for 720,684 rows). Number the rows, or a label lookup downstream mixes pitches.
+    df = df.reset_index(drop=True)
+    with open(OUT + '.tmp', 'wb') as f:
+        pickle.dump(df, f)
+    os.replace(OUT + '.tmp', OUT)
     print(f'cached {len(df)} pitches -> {OUT}', flush=True)
 
 if __name__ == '__main__':
