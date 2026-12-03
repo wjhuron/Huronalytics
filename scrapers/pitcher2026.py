@@ -27,6 +27,9 @@ from io import StringIO
 from pipeline import neutral_move as NM
 from scrapers import weather_obs
 
+# Last MLB season whose PlateX/PlateZ stay the feed's own (merge_bat_speed).
+FEED_PLATE_LAST_SEASON = 2024
+
 DEFAULT_TEMP_F = NM.DEFAULT_TEMP_F
 ROOF_CLOSED_TEMP_F = NM.ROOF_CLOSED_TEMP_F
 ROOF_CLOSED_CONDITIONS = NM.ROOF_CLOSED_CONDITIONS
@@ -164,6 +167,7 @@ class BaseballSavantFocusedDownloader:
         """
         self.download_dir = download_dir
         self.session = requests.Session()
+        self._feed_plate_pks = set()    # games that keep the feed's PlateX/PlateZ
 
         # Set headers to mimic browser request - important for not getting blocked
         self.session.headers.update({
@@ -917,6 +921,12 @@ class BaseballSavantFocusedDownloader:
                 print(f"  WARNING: game {game_pk}: venue {venue.get('id')} ({venue.get('name')}) has NO "
                       f"elevation; xIndVrtBrk/xHorzBrk are left equal to the raw values. Add the park "
                       f"to VENUE_ELEVATION_FT_OVERRIDE in scrapers/pitcher2026.py.")
+
+            # MLB through 2024: the feed's plate coordinates ARE Savant's published ones
+            # (see merge_bat_speed, which reads this).
+            if (teams.get('home', {}).get('sport', {}).get('id') == 1
+                    and game_date and int(game_date[:4]) <= FEED_PLATE_LAST_SEASON):
+                self._feed_plate_pks.add(str(game_pk))
 
             self._air_by_pk[str(game_pk)] = game_air      # read by _add_neutral_metrics
             # Persist the per-game inputs so the columns can be audited and rebuilt.
@@ -1707,9 +1717,21 @@ class BaseballSavantFocusedDownloader:
         where it is currently empty/NaN) and plate coordinates (always
         overwrite — see merge_savant_plate_coords for why Savant wins).
         One `gf` request serves both.
+
+        Exception: an MLB game through FEED_PLATE_LAST_SEASON keeps the feed's
+        plate coordinates. Savant's published plate_z and `zone` for those
+        seasons are on the FRONT of the plate, as the feed is, while `gf`
+        serves the MIDPOINT (about 1 inch lower) for 2018 to April 2021, 2023
+        and 2024 and the front for June 2021 to 2022. Measured 2026-12-03. From
+        2025 on `gf` equals the published value in every game type checked
+        (spring 2025 is midpoint in both), and so do the minor leagues.
         """
         lookup, plate = self.download_savant_gf(game_pk)
-        df = self.merge_savant_plate_coords(df, plate)
+        if str(game_pk) in self._feed_plate_pks:
+            print(f"  MLB game through {FEED_PLATE_LAST_SEASON}: PlateX/PlateZ keep the feed's values "
+                  f"(Savant publishes the same ones)")
+        else:
+            df = self.merge_savant_plate_coords(df, plate)
         if not lookup:
             return df
 
