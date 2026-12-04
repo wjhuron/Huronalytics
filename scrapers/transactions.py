@@ -15,6 +15,84 @@ import time
 import re
 
 
+def get_stats_api(path, params, session):
+    """
+    GET a Stats API path and return its JSON. A request that still fails after
+    three tries raises: a run on rule-made names would add a second row to the
+    master file for every player whose API name differs.
+    """
+    for attempt in range(3):
+        try:
+            response = session.get(f'https://statsapi.mlb.com/api/v1/{path}', params=params, timeout=30)
+            response.raise_for_status()
+            return response.json()
+        except requests.exceptions.RequestException as e:
+            print(f"  Stats API {path} failed (try {attempt + 1} of 3): {e}")
+            if attempt == 2:
+                raise
+            time.sleep(2)
+
+
+def fetch_last_first_names(player_ids, session):
+    """
+    Return {MLB id: 'Last, First'} from the people endpoint. An id the API does
+    not know is absent from the result.
+    """
+    names = {}
+    ids = sorted(player_ids)
+    for i in range(0, len(ids), 100):
+        params = {'personIds': ','.join(str(pid) for pid in ids[i:i + 100])}
+        for person in get_stats_api('people', params, session)['people']:
+            # Some API names carry a stray trailing space
+            name = ' '.join((person.get('lastFirstName') or '').split())
+            if name:
+                names[person['id']] = name
+    return names
+
+
+def fetch_ids_by_text(date_str, session):
+    """
+    Return {transaction text, word characters only: {MLB ids}} for one date. The
+    site leaves a player unlinked when the text spells him another way than his
+    record does ("Ji Hwan Bae", record "Jihwan Bae"); the API row has the id.
+    """
+    ids = {}
+    data = get_stats_api('transactions', {'startDate': date_str, 'endDate': date_str}, session)
+    for row in data['transactions']:
+        pid = row.get('person', {}).get('id')
+        if pid:
+            ids.setdefault(re.sub(r'\W', '', row.get('description', '')), set()).add(pid)
+    return ids
+
+
+def apply_api_names_to_master(df_master, old_names):
+    """
+    Rename master rows that an earlier run wrote under the rule-made name to the
+    API name. old_names is {(rule name, date, type): API name}. Without this the
+    same transaction would be appended again under its new name.
+    Returns (master, number of rows renamed).
+    """
+    keys = list(zip(df_master['Player'], df_master['Date'], df_master['Transaction Type']))
+    renamed = pd.Series([key in old_names for key in keys], index=df_master.index)
+    if not renamed.any():
+        return df_master, 0
+
+    df_master = df_master.copy()
+    df_master['Player'] = [old_names.get(key, key[0]) for key in keys]
+    for old, new in sorted({(key[0], old_names[key]) for key in keys if key in old_names}):
+        print(f"  Renamed in master file: {old} -> {new}")
+    # The master can hold one transaction under two spellings ("Jr" and "Jr.").
+    # Only a transaction that had a rename is touched here.
+    key_cols = ['Player', 'Date', 'Transaction Type']
+    targets = {(old_names[key],) + key[1:] for key in keys if key in old_names}
+    touched = pd.Series([key in targets for key in df_master[key_cols].itertuples(index=False, name=None)],
+                        index=df_master.index)
+    repeat = touched & df_master.duplicated(subset=key_cols, keep='first')
+    if repeat.any():
+        print(f"  Dropped {int(repeat.sum())} master rows that repeated a transaction under a second spelling")
+    return df_master[~repeat], int(renamed.sum())
+
+
 def scrape_transactions(start_date, end_date):
     """
     Scrape MLB and MiLB transactions (signings, releases, free agency, outrights,
@@ -97,7 +175,7 @@ def scrape_transactions(start_date, end_date):
         'Indianapolis Indians': 'Pittsburgh Pirates', 'Altoona Curve': 'Pittsburgh Pirates',
         'Greensboro Grasshoppers': 'Pittsburgh Pirates', 'Bradenton Marauders': 'Pittsburgh Pirates',
         'FCL Pirates': 'Pittsburgh Pirates',
-        'Memphis Redbirds': 'St. Louis Cardinals', 'Springfield Cardinals': 'St. Louis Cardinals',
+        'Memphis Redbirds': 'St. Louis Cardinals', 'Ozarks Springbirds': 'St. Louis Cardinals',
         'Peoria Chiefs': 'St. Louis Cardinals', 'Palm Beach Cardinals': 'St. Louis Cardinals',
         'FCL Cardinals': 'St. Louis Cardinals',
         'Reno Aces': 'Arizona Diamondbacks', 'Amarillo Sod Poodles': 'Arizona Diamondbacks',
@@ -166,7 +244,7 @@ def scrape_transactions(start_date, end_date):
         'Columbus Clingstones': 'AA', 'Pensacola Blue Wahoos': 'AA', 'Binghamton Rumble Ponies': 'AA',
         'Reading Fightin Phils': 'AA', 'Harrisburg Senators': 'AA', 'Knoxville Smokies': 'AA',
         'Chattanooga Lookouts': 'AA', 'Biloxi Shuckers': 'AA', 'Altoona Curve': 'AA',
-        'Springfield Cardinals': 'AA', 'Amarillo Sod Poodles': 'AA', 'Hartford Yard Goats': 'AA',
+        'Ozarks Springbirds': 'AA', 'Amarillo Sod Poodles': 'AA', 'Hartford Yard Goats': 'AA',
         'Tulsa Drillers': 'AA', 'San Antonio Missions': 'AA', 'Richmond Flying Squirrels': 'AA',
 
         # A+ Teams
@@ -236,7 +314,9 @@ def scrape_transactions(start_date, end_date):
 
     def format_name_last_first(name):
         """
-        Convert 'First Last' to 'Last, First'
+        Convert 'First Last' to 'Last, First' by rule. This is the fallback for a
+        player with no id on the page or no record in the API; every other name
+        comes from fetch_last_first_names.
         Handles suffixes (Jr., Sr., III), surname particles (de, van, el, o', etc.),
         compound surnames (Montes de Oca, Woods Richardson), and initials (A.J., T.J.)
         """
@@ -313,6 +393,24 @@ def scrape_transactions(start_date, end_date):
             name = re.sub(r'\.+$', '', name).strip()
         return name
 
+    def name_key(name):
+        """Comparison form of a name: one space between words, no trailing period."""
+        return ' '.join(name.split()).rstrip('. ').lower()
+
+    def player_ids_in_cell(cell):
+        """
+        Return {name_key: MLB id} from the player links of a transaction cell.
+        Club links can carry a data-playerid too, so only player-link is read.
+        A name shared by two ids in one cell maps to None.
+        """
+        ids = {}
+        for link in cell.select('a.player-link[data-playerid]'):
+            if not link['data-playerid'].isdigit():
+                continue
+            key, pid = name_key(link.get_text(' ', strip=True)), int(link['data-playerid'])
+            ids[key] = pid if ids.get(key, pid) == pid else None
+        return ids
+
     def parse_trade_players(segment):
         """
         Split one side of a trade ("C Logan O'Hoppe and RHP Chase Silseth",
@@ -346,8 +444,16 @@ def scrape_transactions(start_date, end_date):
         # text is listed under both clubs' logos, and the Player|Date|Type key
         # dedupes the repeat. The "for" clause is absent on a player-to-be-
         # named or cash completion.
+        # A trade can end with a note sentence ("... to St. Louis Cardinals.
+        # Player named later in the Lars Nootbaar trade."). The note is cut off
+        # first, or it lands in Team B's name or in the last player's. A note
+        # starts after a period that follows a lowercase letter and is followed
+        # by a capital, so initials ("L.P. Langevin", "Alex D. Mejia"),
+        # suffixes ("Jr.", "Sr.") and "St. Louis" do not end the sentence.
+        note = re.search(r'(?<![A-Z])(?<!\bJr)(?<!\bSr)(?<!\bSt)\.\s+(?=[A-Z])', text)
+        trade_text = text[:note.start()] if note and ' traded ' in text[:note.start()] else text
         match = re.search(r'^(.+?)\s+traded\s+(.+?)\s+to\s+(.+?)(?:\s+for\s+(.+?))?\s*\.?\s*$',
-                          text, re.IGNORECASE)
+                          trade_text, re.IGNORECASE)
         if match:
             from_team = match.group(1).strip()
             to_team = match.group(3).strip()
@@ -561,6 +667,7 @@ def scrape_transactions(start_date, end_date):
     start = datetime.strptime(start_date, '%Y-%m-%d')
     end = datetime.strptime(end_date, '%Y-%m-%d')
     all_transactions = []
+    page_ids = {}  # {(date, transaction text): {name_key: MLB id}}
 
     # Iterate through each date
     current_date = start
@@ -622,6 +729,13 @@ def scrape_transactions(start_date, end_date):
                             transaction_text = re.sub(r'^\d{2}/\d{2}/\d{2}\s*', '', transaction_text)
                             transaction_text = re.sub(r'\s+', ' ', transaction_text)
 
+                            # A trade is listed once per player it moves, and each copy links
+                            # only its own player, so the ids are pooled over the copies.
+                            text_key = (date_str, re.sub(r'\W', '', transaction_text))
+                            for key, pid in player_ids_in_cell(cells[2]).items():
+                                pool = page_ids.setdefault(text_key, {})
+                                pool[key] = pid if pool.get(key, pid) == pid else None
+
                             for parsed in parse_transaction(transaction_text, row_team_name) or []:
                                 if not (parsed['transaction_type'] and parsed['player']):
                                     continue
@@ -632,16 +746,14 @@ def scrape_transactions(start_date, end_date):
                                 # Get team and level separately
                                 team, level = get_team_and_level(team_for_formatting)
 
-                                # Format player name as Last, First
-                                formatted_player = format_name_last_first(parsed['player'])
-
                                 all_transactions.append({
                                     'date': date_str,
                                     'transaction_type': parsed['transaction_type'],
-                                    'player': formatted_player,
+                                    'player': format_name_last_first(parsed['player']),
                                     'position': parsed['position'],
                                     'team': team,
-                                    'level': level
+                                    'level': level,
+                                    'id_key': (text_key, name_key(parsed['player']))
                                 })
                                 transactions_on_page += 1
 
@@ -672,6 +784,37 @@ def scrape_transactions(start_date, end_date):
         print(f"  Total transactions for {date_str}: {date_total_transactions}")
         current_date += timedelta(days=1)
 
+    # Replace each rule-made name with the API's 'Last, First' for that player id.
+    api_ids = {}  # {date: fetch_ids_by_text(date)}, only for dates that need it
+    for t in all_transactions:
+        text_key, key = t.pop('id_key')
+        t['player_id'] = page_ids.get(text_key, {}).get(key)
+        if t['player_id'] is None and t['transaction_type'] != 'traded':
+            # Not linked on the page: take the API row with the same text, if it names one player
+            date_str, text = text_key
+            if date_str not in api_ids:
+                api_ids[date_str] = fetch_ids_by_text(date_str, session)
+            found = api_ids[date_str].get(text, set())
+            if len(found) == 1:
+                t['player_id'] = next(iter(found))
+    api_names = fetch_last_first_names(
+        {t['player_id'] for t in all_transactions if t['player_id']}, session)
+    old_names = {}  # {(rule name, date, type): API name}, for the master file
+    by_rule = set()
+    for t in all_transactions:
+        player_id = t.pop('player_id')
+        if player_id not in api_names:
+            by_rule.add(f"{t['player']} (id {player_id or 'not on page'})")
+        elif t['player'] != api_names[player_id]:
+            old_names[(t['player'], t['date'], t['transaction_type'])] = api_names[player_id]
+            t['player'] = api_names[player_id]
+    # A name that is also another player's correct name that day is not renamed
+    for t in all_transactions:
+        old_names.pop((t['player'], t['date'], t['transaction_type']), None)
+    print(f"\nNames: {len(api_names)} players named by MLB id, {len(by_rule)} by rule")
+    for name in sorted(by_rule):
+        print(f"  Named by rule, check it: {name}")
+
     # Create DataFrame
     df = pd.DataFrame(all_transactions)
 
@@ -679,7 +822,7 @@ def scrape_transactions(start_date, end_date):
         df = df.drop_duplicates(subset=['player', 'date', 'transaction_type'], keep='first')
         df.columns = ['Date', 'Transaction Type', 'Player', 'Position', 'Team', 'Level']
 
-    return df
+    return df, old_names
 
 
 def main():
@@ -701,7 +844,7 @@ def main():
     print(f"Starting scrape from {start_date} to {end_date}")
     print("=" * 70)
 
-    df_new = scrape_transactions(start_date, end_date)
+    df_new, old_names = scrape_transactions(start_date, end_date)
 
     if df_new.empty:
         print("\nNo transactions found.")
@@ -715,6 +858,11 @@ def main():
     try:
         df_master = pd.read_csv(master_file)
         print(f"\nLoaded {len(df_master)} existing transactions from master file")
+
+        df_master, n_renamed = apply_api_names_to_master(df_master, old_names)
+        if n_renamed:
+            df_master.to_csv(master_file, index=False)
+            print(f"Corrected {n_renamed} player names in master file")
 
         # Create unique identifiers
         df_master['unique_id'] = (
