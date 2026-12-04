@@ -17,6 +17,11 @@ no card build beside it. About 30 minutes.
 
     PYTHONHASHSEED=0 .venv/bin/python scripts/research/cards/aaa_pitcher_pool.py
     PYTHONHASHSEED=0 .venv/bin/python scripts/research/cards/aaa_pitcher_pool.py --limit 150   # smoke test, writes _smoke
+
+--level Single-A or --level Rookie (2026-12-04, for the Rule 5 misc tabs) scores the tracked regular-season games of that
+corpus level the same way and writes pitcher_pool_A.json or pitcher_pool_CPX.json. Single-A in the corpus is the Florida
+State League; Rookie is the complex-league games that have tracking. Those pools carry the grades, the rates and the
+level shift only: no ERA, no hdERA scale and no Pitcher+ (the hdERA slope and the Pitcher+ weights are Triple-A values).
 """
 import argparse
 import json
@@ -47,6 +52,8 @@ HEIGHT_LOG = []
 N_BATCH = 4
 SEASON = 2026
 AAA_SPORT_ID = 11
+LEVEL = 'AAA'                      # corpus level scored; main() sets it from --level
+LEVEL_TAG = {'AAA': 'AAA', 'Single-A': 'A', 'Rookie': 'CPX'}
 PT_RATE_KEYS = ('cswPct', 'izPct', 'swStrPct', 'chasePct', 'gbPct', 'strikePct', 'izWhiffPct')
 PITCHER_KEEP = tuple(P._SCRATCH_POOL_STATS) + ('pa', 'count', 'nBip', 'runValue', 'rv100', 'kbbPct')
 
@@ -83,14 +90,14 @@ def heights_by_id(ids):
 
 def split_batches(limit=None):
     """AAA regular-season pitches into N_BATCH files by pitcher mlbId, plus team games per club."""
-    tag = '_smoke' if limit else ''
+    tag = ('_smoke' if limit else '') + ('' if LEVEL == 'AAA' else '_' + LEVEL_TAG[LEVEL])
     paths = [os.path.join(OUT, f'_aaa_pbatch{tag}{i}.csv') for i in range(N_BATCH)]
     tg_path = os.path.join(OUT, f'_aaa_pbatch{tag}_teamgames.json')
     if all(os.path.exists(p) for p in paths) and os.path.exists(tg_path):
         with open(tg_path) as f:
             return paths, json.load(f)
     man = pd.read_csv(mc.MANIFEST_PATH, usecols=['game_pk', 'level', 'gameType'])
-    pks = set(man[(man.level == 'AAA') & (man.gameType == 'R')].game_pk)
+    pks = set(man[(man.level == LEVEL) & (man.gameType == 'R')].game_pk)
     players = pd.read_csv(mc.PLAYERS_PATH, keep_default_na=False)[['game_pk', 'team', 'name', 'mlbId']]
     club_games = defaultdict(set)
     keep_ids = None
@@ -184,7 +191,7 @@ def score_batch(path, ibb):
     df = pd.read_csv(path, dtype=str, keep_default_na=False)
     if not len(df):
         return {}
-    df['_level'], df['_gameType'] = 'AAA', 'R'
+    df['_level'], df['_gameType'] = LEVEL, 'R'
     rows_all = df.to_dict('records')
     del df
     mc._to_mlb_currency(rows_all)
@@ -277,15 +284,21 @@ def score_batch(path, ibb):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--limit', type=int, default=None, help='Smoke test on the first N pitcher IDs')
+    ap.add_argument('--level', default='AAA', choices=sorted(LEVEL_TAG), help='Corpus level to score (default AAA)')
     args = ap.parse_args()
+    global LEVEL
+    LEVEL = args.level
+    aaa = LEVEL == 'AAA'
     t0 = time.time()
-    lg_era, n_teams = league_era()
-    print(f'AAA league ERA {lg_era:.3f} over {n_teams} clubs', flush=True)
+    lg_era = None
+    if aaa:
+        lg_era, n_teams = league_era()
+        print(f'AAA league ERA {lg_era:.3f} over {n_teams} clubs', flush=True)
     paths, team_games = split_batches(args.limit)
-    print(f'{len(team_games)} AAA clubs, median {sorted(team_games.values())[len(team_games) // 2]} games '
+    print(f'{len(team_games)} {LEVEL} clubs, median {sorted(team_games.values())[len(team_games) // 2]} games '
           f'({time.time() - t0:.0f}s)', flush=True)
     man = pd.read_csv(mc.MANIFEST_PATH, usecols=['game_pk', 'level', 'gameType'])
-    ibb = ibb_by_pitcher(set(man[(man.level == 'AAA') & (man.gameType == 'R')].game_pk))
+    ibb = ibb_by_pitcher(set(man[(man.level == LEVEL) & (man.gameType == 'R')].game_pk))
 
     got = {}
     for i, path in enumerate(paths):
@@ -295,8 +308,8 @@ def main():
           f'{sum(x[1] for x in HEIGHT_LOG)} had no name in data/pitcher_heights.json (league mean before), '
           f'{sum(x[2] for x in HEIGHT_LOG)} had another height under their name; '
           f'same name twice in a batch: {[n for x in HEIGHT_LOG for n in x[3]]}; no height from the API: {[n for x in HEIGHT_LOG for n in x[4]]}', flush=True)
-    if len(got) < (30 if args.limit else 500):
-        sys.exit(f'Only {len(got)} AAA pitchers scored. Not writing the pool.')
+    if len(got) < (30 if args.limit else (500 if aaa else 100)):
+        sys.exit(f'Only {len(got)} {LEVEL} pitchers scored. Not writing the pool.')
 
     # The shift: the AAA mean of the unrounded MLB-anchored grade, less 100.
     s_sum, l_sum = defaultdict(lambda: [0.0, 0]), defaultdict(lambda: [0.0, 0])
@@ -345,14 +358,15 @@ def main():
     # Pitcher+ on the AAA pool's own baseline (shipped rule: 300 pitches, count-weighted mu).
     rows = [dict(r, team=r['club']) for r in pitchers.values()]
     # Triple-A weights since 2026-11-30 (pipeline/pitcherplus.py COMPONENTS_AAA); the base carries them for every reader.
-    base = build_baseline(rows, aaa_teams=(), components=COMPONENTS_AAA)
-    if base is None:
+    base = build_baseline(rows, aaa_teams=(), components=COMPONENTS_AAA) if aaa else None
+    if aaa and base is None:
         sys.exit('Pitcher+ baseline came back empty (fewer than 50 pitchers at 300 pitches).')
     for mid, r in pitchers.items():
-        v = score_row(dict(r, team=r['club']), base)
+        v = score_row(dict(r, team=r['club']), base) if aaa else None
         r['pitcherPlus'] = None if (r.get('stuffScore') is None or r.get('xRv100') is None) else v
-    print('Pitcher+ AAA baseline:', {k: (round(v[0], 4), round(v[1], 4)) for k, v in base.items() if k != '_components'},
-          '| weights:', {c[0]: c[1] for c in base['_components']})
+    if aaa:
+        print('Pitcher+ AAA baseline:', {k: (round(v[0], 4), round(v[1], 4)) for k, v in base.items() if k != '_components'},
+              '| weights:', {c[0]: c[1] for c in base['_components']})
 
     # League averages, the process_data rules: per type by pitches (xwOBAcon by BIP), overall by
     # pitches with K%/BB% by batters faced.
@@ -373,36 +387,38 @@ def main():
                      'extension', 'fbVelo', 'stuffScore', 'locPlus')}
     plg.update({k: wmean([(r.get(k), r.get('pa')) for r in pr], 4) for k in ('kPct', 'bbPct', 'kbbPct', 'xwOBA')})
     plg['xwOBAcon'] = wmean([(r.get('xwOBAcon'), r.get('nBip')) for r in pr], 4)
-    plg.update(era=round(lg_era, 2), lgERA=round(lg_era, 4), fip=round(lg_era, 2), xFIP=round(lg_era, 2))
     plg['count'] = len(pr)
-    era = pitcher_era()
-    hd = hdera_scale(pitchers, era)
-    plg['hdera'] = round(hd['anchor'], 2)
-    # Every pitcher's ERA and AAA-scale hdERA, for the card's ERA and hdERA tile ranks.
-    for mid, r in pitchers.items():
-        er, outs = era.get(mid, (None, 0))
-        r['era'] = er * 27.0 / outs if outs else None
-        r['hdERA'] = None
-        if r.get('xwOBA') is not None and r.get('pa'):
-            shr = (r['xwOBA'] * r['pa'] + N0_XW * hd['lgXw']) / (r['pa'] + N0_XW)
-            r['hdERA'] = hd['anchor'] + hd['dhB'] * (shr - hd['m']) / hd['sd']
-    print('hdERA AAA scale:', {k: round(v, 4) for k, v in hd.items()})
+    hd = None
+    if aaa:
+        plg.update(era=round(lg_era, 2), lgERA=round(lg_era, 4), fip=round(lg_era, 2), xFIP=round(lg_era, 2))
+        era = pitcher_era()
+        hd = hdera_scale(pitchers, era)
+        plg['hdera'] = round(hd['anchor'], 2)
+        # Every pitcher's ERA and AAA-scale hdERA, for the card's ERA and hdERA tile ranks.
+        for mid, r in pitchers.items():
+            er, outs = era.get(mid, (None, 0))
+            r['era'] = er * 27.0 / outs if outs else None
+            r['hdERA'] = None
+            if r.get('xwOBA') is not None and r.get('pa'):
+                shr = (r['xwOBA'] * r['pa'] + N0_XW * hd['lgXw']) / (r['pa'] + N0_XW)
+                r['hdERA'] = hd['anchor'] + hd['dhB'] * (shr - hd['m']) / hd['sd']
+        print('hdERA AAA scale:', {k: round(v, 4) for k, v in hd.items()})
 
     soc = [c for g in got.values() for c in g['soc']]
     pool = {
         'meta': {'built': date.today().isoformat(), 'season': SEASON, 'pitches': sum(len(g['grades']) for g in got.values()),
                  'teamGames': team_games, 'gate': 'PCTL_BF_PER_GAME_MLB x team games of the last club',
-                 'source': 'data/_milb2026 AAA regular season', 'smoke': bool(args.limit)},
+                 'source': f'data/_milb2026 {LEVEL} regular season', 'level': LEVEL, 'smoke': bool(args.limit)},
         'shift': {'stuff': stuff_shift, 'loc': loc_shift},
         'pitchers': pitchers,
         'pitchTypes': pitch_types,
-        'pitcherPlusBase': {k: list(v) for k, v in base.items()},
+        'pitcherPlusBase': {k: list(v) for k, v in base.items()} if base else None,
         'socialCells': soc,
         'leagueAverages': lg,
         'pitcherLeagueAverages': plg,
         'hdera': hd,
     }
-    name = 'pitcher_pool_AAA_smoke.json' if args.limit else 'pitcher_pool_AAA.json'
+    name = f"pitcher_pool_{LEVEL_TAG[LEVEL]}{'_smoke' if args.limit else ''}.json"
     tmp = os.path.join(OUT, name + '.tmp')
     with open(tmp, 'w') as f:
         json.dump(pool, f)
@@ -412,7 +428,7 @@ def main():
           f'{len(soc)} split cells ({time.time() - t0:.0f}s)')
     for p in paths:
         os.remove(p)
-    os.remove(os.path.join(OUT, f"_aaa_pbatch{'_smoke' if args.limit else ''}_teamgames.json"))
+    os.remove(os.path.join(OUT, f"_aaa_pbatch{('_smoke' if args.limit else '') + ('' if aaa else '_' + LEVEL_TAG[LEVEL])}_teamgames.json"))
 
 
 if __name__ == '__main__':

@@ -399,6 +399,41 @@ const COLUMNS = {
   }
   COLUMNS.faR5Pitchers = r5Columns(COLUMNS.faAAAPitchers);
   COLUMNS.faR5Hitters = r5Columns(COLUMNS.faAAAHitters);
+  // Rule 5 Misc tabs (2026-12-04, per Wally): the same players' tracked rows BELOW Triple-A, one row for each level
+  // (data/rule5_misc.json, scripts/builders/build_rule5_misc.py). The ruler is the Florida State League, the Single-A
+  // league with Statcast. A row outside it (complex league) has color on Stuff+ and Loc+ only. The columns are the
+  // Rule 5 ones less those that need a constant measured at the level: hdERA, hdERA+, Pitcher+, the MLB pair, xwRC+.
+  var MISC_DROP = { hdERA: 1, hdERAPlus: 1, pitcherPlus: 1, mlbChance: 1, mlbEraProj: 1, xWRCplus: 1 };
+  var miscLevel = { key: 'level', label: 'Level', format: function (v) { return v || '--'; }, sortType: 'string', align: 'center', noPercentile: true, group: 'fa_profile',
+    desc: 'The level of this row. A (FSL) is the Florida State League, the ruler of this tab. CPX (not FSL) is tracked complex-league data: the row shows its values, but only Stuff+ and Loc+ have a color there, because the other stats have no ruler at that level. A player with data at both levels has two rows.' };
+  function miscDesc(c) {
+    var d = c.desc;
+    if (c.key === 'tbf') return Object.assign({}, c, { desc: 'Batters faced in the TRACKED games at this level: the sample behind the rates and grades of the row. G, GS, IP and ERA are his official line at the level. In the Florida State League the two agree; in a complex league only some games are tracked, so TBF can be far below the innings.' });
+    if (c.key === 'pa') return Object.assign({}, c, { desc: 'Plate appearances of his official line at this level (FanGraphs). The Statcast columns come from the tracked games only; in a complex league that is a part of the line.' });
+    if (typeof d !== 'string') return c;
+    d = d.replace(/in Triple-A, together/g, 'at this level, together')
+         .replace(/of his Triple-A pitches/g, 'of his pitches at this level')
+         .replace(/his Triple-A games/g, 'his games at this level').replace(/the Triple-A line shown here/g, 'the line shown here')
+         .replace(/ on the Triple-A scale: 100 is the Triple-A average, as on the AAA cards\. The MLB-scale grade is divided by the Triple-A mean of that grade\./,
+                  ' on the Florida State League scale: 100 is the FSL average, on every row. The MLB-scale grade is divided by the FSL mean of that grade.')
+         .replace(/, because Triple-A bat tracking covers few swings/, ', because the FSL has no bat tracking');
+    return Object.assign({}, c, { desc: d });
+  }
+  function miscColumns(cols) {
+    var out = [];
+    cols.forEach(function (c) {
+      if (MISC_DROP[c.key]) return;
+      c = miscDesc(c);
+      if (c.group === 'fa_aaa') c = Object.assign({}, c, { group: 'fa_misc' });
+      if (c.group === 'fa_aaa_skills') c = Object.assign({}, c, { group: 'fa_misc_skills' });
+      out.push(c);
+      if (c.key === 'faRole' || c.key === 'position') out.push(miscLevel);
+    });
+    if (out.indexOf(miscLevel) === -1) throw new Error('Rule 5 Misc: no Role or Pos column to place Level after');
+    return out;
+  }
+  COLUMNS.faR5MiscPitchers = miscColumns(COLUMNS.faR5Pitchers);
+  COLUMNS.faR5MiscHitters = miscColumns(COLUMNS.faR5Hitters);
 })();
 
 const Leaderboard = {
@@ -744,7 +779,7 @@ const Leaderboard = {
 
     const groupRow = document.createElement('tr');
     groupRow.id = 'table-group-header';
-    const groupLabels = { info: '', rates: 'Rates', stats: 'Stats', metrics: 'Metrics', counting: 'Counting', advanced: 'Advanced', projected: 'Projected', fa_profile: 'Profile', fa_2026: '2026', fa_aaa: '2026 Triple-A', fa_aaa_skills: 'Skills (colors: rank in Triple-A)', fa_angles: 'AAA 2026 / AAA 2027 / MLB 2027 (chance, ERA)', fa_skills: 'Skills', fa_hdwar: 'hdWAR Parts', ev: 'Exit Velo', batted_ball: 'Batted Ball', spray: 'Spray', discipline: 'Discipline', bat_tracking: 'Bat Tracking', outcomes: 'Outcomes', expected: 'Expected', run_value: 'Run Value', quality: 'Quality', composition: 'Composition', supplemental: 'Supplemental', distance: 'Distance', baserunning: 'Baserunning' };
+    const groupLabels = { info: '', rates: 'Rates', stats: 'Stats', metrics: 'Metrics', counting: 'Counting', advanced: 'Advanced', projected: 'Projected', fa_profile: 'Profile', fa_2026: '2026', fa_aaa: '2026 Triple-A', fa_aaa_skills: 'Skills (colors: rank in Triple-A)', fa_misc: '2026 at the level', fa_misc_skills: 'Skills (colors: rank in the Florida State League)', fa_angles: 'AAA 2026 / AAA 2027 / MLB 2027 (chance, ERA)', fa_skills: 'Skills', fa_hdwar: 'hdWAR Parts', ev: 'Exit Velo', batted_ball: 'Batted Ball', spray: 'Spray', discipline: 'Discipline', bat_tracking: 'Bat Tracking', outcomes: 'Outcomes', expected: 'Expected', run_value: 'Run Value', quality: 'Quality', composition: 'Composition', supplemental: 'Supplemental', distance: 'Distance', baserunning: 'Baserunning' };
     let prevGroup = null;
     const groupSpans = [];
     visCols.forEach(function (col) {

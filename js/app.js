@@ -30,14 +30,20 @@
     // (AAA_FA_TABS below); they sit in the Free Agents nav section too.
     faAAAPitchers: 'pitchers', faAAAHitters: 'hitters',
     // Rule 5 tabs (2026-11-30): the same final-row tabs, from data/rule5_eligible.json.
-    faR5Pitchers: 'pitchers', faR5Hitters: 'hitters'
+    faR5Pitchers: 'pitchers', faR5Hitters: 'hitters',
+    // Rule 5 Misc tabs (2026-12-04): the listed players' rows below Triple-A, from data/rule5_misc.json.
+    faR5MiscPitchers: 'pitchers', faR5MiscHitters: 'hitters'
   };
   const FA_TABS = { faPitchers: true, faHitters: true, faAAAPitchers: true, faAAAHitters: true,
-                    faR5Pitchers: true, faR5Hitters: true };
+                    faR5Pitchers: true, faR5Hitters: true, faR5MiscPitchers: true, faR5MiscHitters: true };
   // Tabs whose rows come final from a static file (no aggregation): tab -> which list of the file. The Rule 5 tabs
   // are AAA tabs in every respect but the file (STATIC_LIST_OF), so they share every AAA_FA_TABS rule.
-  const AAA_FA_TABS = { faAAAPitchers: 'pitchers', faAAAHitters: 'hitters', faR5Pitchers: 'pitchers', faR5Hitters: 'hitters' };
-  const STATIC_LIST_OF = { faAAAPitchers: 'aaaFreeAgents', faAAAHitters: 'aaaFreeAgents', faR5Pitchers: 'rule5', faR5Hitters: 'rule5' };
+  const AAA_FA_TABS = { faAAAPitchers: 'pitchers', faAAAHitters: 'hitters', faR5Pitchers: 'pitchers', faR5Hitters: 'hitters',
+                        faR5MiscPitchers: 'pitchers', faR5MiscHitters: 'hitters' };
+  const STATIC_LIST_OF = { faAAAPitchers: 'aaaFreeAgents', faAAAHitters: 'aaaFreeAgents', faR5Pitchers: 'rule5', faR5Hitters: 'rule5',
+                           faR5MiscPitchers: 'rule5Misc', faR5MiscHitters: 'rule5Misc' };
+  // The Rule 5 Misc tabs open with no minimum (per Wally 2026-12-04): a row there can be a handful of tracked games.
+  const NO_MIN_TABS = { faR5MiscPitchers: true, faR5MiscHitters: true };
   // Default minimums of the AAA tabs. A CONVENTION, not an optimum: no sample size separates signal from noise here
   // (on the 2026 Triple-A pool a hitter's xwOBA is half signal at about 200 PA and a pitcher's K-BB% at about 200
   // batters, which would hide half of the list). 5 IP removes 27 of 232 pitchers, 20 of them rehab or short stints of
@@ -52,7 +58,8 @@
     hitterPitch: 'hitterPitch',
     faPitchers: 'pitcher', faHitters: 'hitter',
     faAAAPitchers: 'pitcher', faAAAHitters: 'hitter',
-    faR5Pitchers: 'pitcher', faR5Hitters: 'hitter'
+    faR5Pitchers: 'pitcher', faR5Hitters: 'hitter',
+    faR5MiscPitchers: 'pitcher', faR5MiscHitters: 'hitter'
   };
 
   const TAB_ROUTE = {
@@ -63,7 +70,8 @@
     hitterPitch: 'hitters/pitch-type',
     faPitchers: 'free-agents/pitchers', faHitters: 'free-agents/hitters',
     faAAAPitchers: 'free-agents/aaa-pitchers', faAAAHitters: 'free-agents/aaa-hitters',
-    faR5Pitchers: 'free-agents/rule5-pitchers', faR5Hitters: 'free-agents/rule5-hitters'
+    faR5Pitchers: 'free-agents/rule5-pitchers', faR5Hitters: 'free-agents/rule5-hitters',
+    faR5MiscPitchers: 'free-agents/rule5-misc-pitchers', faR5MiscHitters: 'free-agents/rule5-misc-hitters'
   };
 
   const ROUTE_TAB = {};
@@ -102,7 +110,9 @@
     faAAAPitchers:         { key: 'stuffScore', dir: 'desc' },
     faAAAHitters:          { key: 'xwOBA',      dir: 'desc' },
     faR5Pitchers:          { key: 'stuffScore', dir: 'desc' },
-    faR5Hitters:           { key: 'xwOBA',      dir: 'desc' }
+    faR5Hitters:           { key: 'xwOBA',      dir: 'desc' },
+    faR5MiscPitchers:      { key: 'stuffScore', dir: 'desc' },
+    faR5MiscHitters:       { key: 'xwOBA',      dir: 'desc' }
   };
 
   function defaultSortFor(tab) {
@@ -655,8 +665,8 @@
       minCountInput.value = '1';
       // AAA Free Agents open at 5 IP / 50 PA (per Wally 2026-11-29), a screen for rehab stints and cups of coffee, not a
       // reliability gate: AAA_FA_MIN below says what was measured. Both stay adjustable.
-      if (AAA_FA_TABS[tab] === 'pitchers') minIpInput.value = String(AAA_FA_MIN.ip);
-      if (AAA_FA_TABS[tab] === 'hitters') minCountInput.value = String(AAA_FA_MIN.pa);
+      if (AAA_FA_TABS[tab] === 'pitchers' && !NO_MIN_TABS[tab]) minIpInput.value = String(AAA_FA_MIN.ip);
+      if (AAA_FA_TABS[tab] === 'hitters' && !NO_MIN_TABS[tab]) minCountInput.value = String(AAA_FA_MIN.pa);
     } else if (FA_TABS[prevTab]) {
       statusSel.value = 'all';
       minIpInput.value = 'Q';
@@ -1228,10 +1238,11 @@
       });
     }
     allData = data;
-    // The pinned row is the average of ALL of Triple-A (the builder computes it), not of the players listed.
+    // The pinned row is the average of ALL of Triple-A (the builder computes it), not of the players listed. A list
+    // on another ruler names its own row (rule5_misc.json: 'FSL Avg').
     const avgRow = (list.averages || {})[pit ? 'pitchers' : 'hitters'];
     Leaderboard.render(data, columns, { teamFilter: filters.team, throws: filters.throws, role: filters.role,
-                                        viewMode: 'player', colorAll: true, avgRow: avgRow || null, avgLabel: 'AAA Avg',
+                                        viewMode: 'player', colorAll: true, avgRow: avgRow || null, avgLabel: list.avgLabel || 'AAA Avg',
                                         noLeagueAvg: !avgRow });
     saveURLState();
   }

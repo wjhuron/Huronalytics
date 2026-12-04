@@ -88,7 +88,11 @@ const DataStore = {
   // (app.js STATIC_LIST_OF) to its file.
   aaaFreeAgents: null,
   rule5: null,
-  STATIC_LISTS: { aaaFreeAgents: 'data/aaa_free_agents.json', rule5: 'data/rule5_eligible.json' },
+  // Rule 5 Misc tabs (2026-12-04): the same players' rows below Triple-A, on the
+  // Florida State League ruler (scripts/builders/build_rule5_misc.py).
+  rule5Misc: null,
+  STATIC_LISTS: { aaaFreeAgents: 'data/aaa_free_agents.json', rule5: 'data/rule5_eligible.json',
+                  rule5Misc: 'data/rule5_misc.json' },
   _staticListPromise: {},
   loadStaticList: function (key) {
     var self = this;

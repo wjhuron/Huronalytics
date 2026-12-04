@@ -40,6 +40,10 @@ player of that age is left out: no Triple-A data, which is the tab's rule. A pla
 MLB list, data/free_agents.json, or a row of the AAA Free Agents tabs) is left out too (per Wally 2026-11-30).
     --rule5 /path/to/rule-5-all.csv   read a new list; with no flag the run uses the last list read
                                       (data/_milb2026/rule5_list.csv), and writes no Rule 5 file when there is none.
+Since 2026-12-04 (per Wally: no MLB phase of the Rule 5 Draft) the list is the MINOR LEAGUE phase list,
+data/_milb2026/rule5_minors_list.csv, made from the rows of the `2026 Rule 5` workbook. It carries an mlbId column, and
+a row with an mlbId is matched by that id alone (its Age can be blank). The rows of the same players below Triple-A
+are a second file, data/rule5_misc.json, from scripts/builders/build_rule5_misc.py.
 """
 import csv
 import json
@@ -141,9 +145,9 @@ RULE5_IDS = {
 }
 # Players the list does not have, added by hand (per Wally): MLB id -> the list's fields. The role comes from his Triple-A
 # line like every other row. A hand entry obeys the other rules: no pool row or a Free Agents tab row means no Rule 5 row.
-RULE5_ADD = {
-    688692: {'Player': 'Jared Simpson', 'Team': 'WSN', 'Pos': 'RP', 'Level': 'AAA', 'Throws': 'L', 'Bats': 'L'},   # Rochester; in the R5 tab, 2026-11-30
-}
+# Empty since 2026-12-04: the list is the minor league phase list now, and the one hand entry (Jared Simpson, 688692) was
+# for the MLB phase.
+RULE5_ADD = {}
 # Sean Sullivan (PIT, RP, 26.1 on the list) is MLB id 696155, born 2000-10-02, right-handed: 9.2 IP at Double-A and 5.1 at
 # Single-A in 2026, no Triple-A game, so he has no row. The pool's Sean Sullivan (807743, born 2002-07-22, left-handed,
 # Albuquerque) is the pitcher on the White Sox 40-man roster and is not on the list. Checked 2026-11-30, per Wally.
@@ -239,6 +243,8 @@ def rule5_players(path, pool_ids, lines):
     by_id, no_pool, age_off, twice = {}, [], [], []
     for x in rows:
         hand = RULE5_IDS.get((x['Player'], x['Team']))
+        if (x.get('mlbId') or '').strip():
+            hand = int(x['mlbId'])                # a list that carries the MLB id is matched by it alone
         if hand is not None:
             ok = [hand] if hand in pool_ids else []
             near = ok
