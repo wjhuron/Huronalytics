@@ -282,10 +282,11 @@ def rule5_players(path, pool_ids, lines):
     return by_id, rows, no_pool, age_off, ref
 
 
-def grade_new_tab(new_rows, tab='NEW'):
+def grade_new_tab(new_rows, tab='NEW', level='AAA'):
     """{mlbId: {'name', 'n', 'g': [[pitch type, Stuff+, Loc+ group, Loc+, velocity], ...]}} for each NEW-tab pitcher's Triple-A
     regular-season pitches, graded here on the tab's pitch types. Both grades are unrounded and on the MLB scale.
-    A pitcher is identified through the game: (gamePk, name) in the corpus player table, never by name alone."""
+    A pitcher is identified through the game: (gamePk, name) in the corpus player table, never by name alone.
+    `level` names another corpus level (build_rule5_misc.py grades the Single-A and Rookie rows this way)."""
     import csv
     import gzip
     from collections import defaultdict
@@ -296,7 +297,7 @@ def grade_new_tab(new_rows, tab='NEW'):
     import stuff_plus.train_stuff as TS
     from pipeline.utils import is_no_pitch
     man = pd.read_csv(os.path.join(DATA, '_milb2026', 'manifest.csv'), usecols=['game_pk', 'level', 'gameType'])
-    aaa_reg = set(man[(man.level == 'AAA') & (man.gameType == 'R')].game_pk.astype(str))
+    aaa_reg = set(man[(man.level == level) & (man.gameType == 'R')].game_pk.astype(str))
     ids = {}
     with gzip.open(os.path.join(DATA, '_milb2026', 'players.csv.gz'), 'rt') as fh:
         for r in csv.DictReader(fh):

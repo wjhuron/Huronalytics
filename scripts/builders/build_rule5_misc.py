@@ -20,7 +20,12 @@ Official lines: hitters from FanGraphs (level 4 = Single-A, level 7 = complex), 
 the cache files to pull again. The season endpoint gives one row for each pitcher at a level, so a pitcher who moved
 between two Single-A leagues carries his combined line.
 
-    .venv/bin/python scripts/builders/build_rule5_misc.py
+    .venv/bin/python scripts/builders/build_rule5_misc.py [--retag]
+--retag (2026-12-04, per Wally) reads the MiLB2026 scratch tabs and grades their Single-A and complex-league rows on this
+machine, on the tab's hand-made pitch types, with the code of the AAA builder's --retag (grade_new_tab). The grades go
+to data/_milb2026/r5misc_retag.json (gitignored, the only copy); a run with no flag reads that file. A pitcher in it
+takes his re-tagged Stuff+, Loc+ and FB velocity when the tab holds at least 90% of his pitches at the level
+(RETAG_MIN_COVERAGE of the AAA builder). The FSL average row and the rulers stay on the feed pitch types.
 Needs the four pools first, one at a time on this machine:
     PYTHONHASHSEED=0 .venv/bin/python scripts/research/cards/aaa_pitcher_pool.py --level Single-A
     PYTHONHASHSEED=0 .venv/bin/python scripts/research/cards/aaa_pitcher_pool.py --level Rookie
@@ -55,6 +60,9 @@ RULER = 'A'
 P_KEYS = [k for k in A.P_KEYS if k not in ('hdERA', 'pitcherPlus')]
 H_KEYS = A.H_KEYS
 NOT_RULED_OK = ('stuffScore', 'locPlus')          # the only ranks a row outside the FSL carries
+RETAG = os.path.join(M, 'r5misc_retag.json')
+RETAG_FORMAT = 1
+CORPUS_LEVEL = {'A': 'Single-A', 'CPX': 'Rookie'}
 MIN_RULER = 50                                    # values a ruler needs, as on the Triple-A tabs
 
 
@@ -121,12 +129,57 @@ def birth_dates(ids):
     return {int(k): v for k, v in d.items()}
 
 
+def refresh_retag():
+    """Grade the Single-A and Rookie regular-season rows of every scratch tab and rewrite the cache."""
+    from pipeline.fetch import read_scratch_tab_pitches
+    levels, notes = {t: {} for t in LEVELS}, []
+    for tab in A.RETAG_TAB_ORDER:
+        rows = read_scratch_tab_pitches(tab)
+        for tag in LEVELS:
+            got = A.grade_new_tab(rows, tab, level=CORPUS_LEVEL[tag])
+            n = sum(e['n'] for e in got.values())
+            ns = sum(1 for e in got.values() for x in e['g'] if x[1] is not None)
+            notes.append(f'{tab} tab, {CORPUS_LEVEL[tag]}: {len(got)} pitchers, {n} pitches graded here ({ns} with a Stuff+)')
+            if got:
+                levels[tag][tab] = got
+    with open(RETAG + '.tmp', 'w') as f:
+        json.dump({'format': RETAG_FORMAT, 'read': date.today().isoformat(), 'levels': levels}, f, ensure_ascii=False)
+    os.replace(RETAG + '.tmp', RETAG)
+    for line in notes:
+        print(line)
+    print(f'   -> {os.path.relpath(RETAG, ROOT)}')
+
+
+def load_retag():
+    """{level tag: ({mlbId: means}, {mlbId: tab})} from the cache; empty when there is none."""
+    if not os.path.exists(RETAG):
+        print(f're-tagged grades: NO cache at {os.path.relpath(RETAG, ROOT)}; every grade is on the feed pitch types. Build it with --retag.')
+        return {t: ({}, {}) for t in LEVELS}
+    with open(RETAG) as f:
+        d = json.load(f)
+    if d.get('format') != RETAG_FORMAT:
+        sys.exit(f'{RETAG} is format {d.get("format")}, not {RETAG_FORMAT}. Run with --retag. Nothing written.')
+    out = {}
+    for tag in LEVELS:
+        merged, src = {}, {}
+        for tab in A.RETAG_TAB_ORDER:                      # a pitcher on two tabs takes the last one, as on the AAA tabs
+            for mid, e in (d['levels'][tag].get(tab) or {}).items():
+                merged[mid], src[mid] = e, tab
+        out[tag] = (A.retag_means(merged, {'stuff': {}, 'loc': {}}), src)
+    print(f"re-tagged grades: cache read {d['read']}; " + ', '.join(f'{LEVELS[t][0]} {len(out[t][0])} pitchers' for t in LEVELS))
+    return out
+
+
 def era_of(ln):
     outs = ln.get('outs') or 0
     return 27.0 * ln['earnedRuns'] / outs if outs else None
 
 
 def main():
+    if '--retag' in sys.argv:
+        refresh_retag()
+    retag = load_retag()
+    n_retag, retag_short = 0, []
     with open(LIST, encoding='utf-8-sig') as f:
         listed = {int(r['mlbId']): r for r in csv.DictReader(f) if (r.get('mlbId') or '').strip()}
     pool_p, pool_h = {}, {}
@@ -207,6 +260,18 @@ def main():
                 row['era'] = era_of(ln) if ln else None
                 for k, src in A.MLB_RULED.items():
                     row[k] = s.get(src)
+                rt = retag[tag][0].get(str(mid))
+                if rt and rt['graded'] < A.RETAG_MIN_COVERAGE * (s.get('count') or 0):
+                    retag_short.append(f"{s['name']} {label} ({rt['graded']} of {s.get('count')} pitches graded)")
+                    rt = None
+                if rt:
+                    row.update(stuffScorePool=row['stuffScore'], stuffScore=rt['stuff'], stuffSource=retag[tag][1][str(mid)] + ' tab',
+                               stuffPitches=rt['graded'])
+                    if rt['hasVelo']:
+                        row.update(fbVeloPool=row['fbVelo'], fbVelo=rt['fbVelo'])
+                    if rt.get('loc') is not None:
+                        row.update(locPlusPool=row['locPlus'], locPlus=rt['loc'])
+                    n_retag += 1
                 for k in P_KEYS + list(A.MLB_RULED):
                     v = row.get(k)
                     if v is None or inv_p.get(k) is None or (not ruled and k not in NOT_RULED_OK):
@@ -286,6 +351,9 @@ def main():
     for kind, rows in (('pitchers', pitchers), ('hitters', hitters)):
         print(f'{kind}: ' + ', '.join(f'{lab} {sum(r["level"] == lab for r in rows)}' for lab, *_ in LEVELS.values())
               + f'; players on both levels: {len(rows) - len({r["mlbId"] for r in rows})}')
+    print(f're-tagged Stuff+ applied to {n_retag} of {len(pitchers)} pitcher rows')
+    if retag_short:
+        print(f'   NOT re-tagged, the tab holds under {A.RETAG_MIN_COVERAGE:.0%} of his pitches at the level: ' + '; '.join(retag_short))
     if no_line:
         print(f'   NO official line at the level (G, GS, IP, ERA blank; role from the list): {"; ".join(no_line)}')
     print(f'wrote {os.path.relpath(OUT, ROOT)} ({os.path.getsize(OUT) // 1024} KB)')
