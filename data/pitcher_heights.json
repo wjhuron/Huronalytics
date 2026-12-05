@@ -116,6 +116,7 @@
 "Assad, Javier": 73.0,
 "Astudillo, Willians": 69.0,
 "Avila, Luinder": 75.0,
+"Avila, Luis": 73.0,
 "Avila, Nick": 76.0,
 "Avila, Pedro": 71.0,
 "Avil\u00e1n, Luis": 74.0,
@@ -868,6 +869,7 @@
 "Godley, Zack": 75.0,
 "Goldschmidt, Paul": 74.0,
 "Gomber, Austin": 77.0,
+"Gomez, Yendy": 74.0,
 "Gonsalves, Stephen": 77.0,
 "Gonsolin, Tony": 75.0,
 "Gonzales, Marco": 73.0,
@@ -1331,6 +1333,7 @@
 "Lee, Korey": 72.0,
 "Legumina, Casey": 74.0,
 "Leibrandt, Brandon": 76.0,
+"Leigh, Zac": 72.0,
 "Leiter Jr., Mark": 72.0,
 "Leiter, Jack": 73.0,
 "Lemoine, Jake": 77.0,
@@ -1853,6 +1856,7 @@
 "Pe\u00f1a, F\u00e9lix": 74.0,
 "Pe\u00f1a, Jeremy": 72.0,
 "Pfaadt, Brandon": 76.0,
+"Pham, Alex": 71.0,
 "Pham, Tommy": 73.0,
 "Phelps, David": 74.0,
 "Philip, Beau": 71.0,
@@ -3059,6 +3063,9 @@
 ],
 "Avila, Luinder": [
 679883
+],
+"Avila, Luis": [
+809701
 ],
 "Avila, Nick": [
 687014
@@ -5317,6 +5324,9 @@
 "Gomber, Austin": [
 596295
 ],
+"Gomez, Yendy": [
+700365
+],
 "Gonsalves, Stephen": [
 624427
 ],
@@ -6706,6 +6716,9 @@
 ],
 "Leibrandt, Brandon": [
 605335
+],
+"Leigh, Zac": [
+684949
 ],
 "Leiter Jr., Mark": [
 643410
@@ -8274,6 +8287,9 @@
 ],
 "Pfaadt, Brandon": [
 694297
+],
+"Pham, Alex": [
+702129
 ],
 "Pham, Tommy": [
 502054
@@ -10846,5 +10862,5 @@
 ]
 },
 "league_mean": 73.75,
-"n": 2709
+"n": 2713
 }
