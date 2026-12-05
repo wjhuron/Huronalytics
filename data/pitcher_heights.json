@@ -383,6 +383,7 @@
 "Carlton, Drew": 73.0,
 "Carpenter, Kerry": 73.0,
 "Carpenter, Matt": 76.0,
+"Carpio, Samuel": 74.0,
 "Carr, Kyle": 73.0,
 "Carrasco, Carlos": 76.0,
 "Carrigg, Cole": 74.0,
@@ -488,6 +489,7 @@
 "Cornielle, Alexander": 74.0,
 "Corona, Kenedy": 70.0,
 "Correa, Carlos": 75.0,
+"Correa, Danis": 71.0,
 "Cortes, Carlos": 67.0,
 "Cortes, Nestor": 70.0,
 "Cosgrove, Tom": 74.0,
@@ -1153,6 +1155,7 @@
 "Johnson, DJ": 76.0,
 "Johnson, Daniel": 70.0,
 "Johnson, Ivan": 72.0,
+"Johnson, Marques": 72.0,
 "Johnson, Pierce": 74.0,
 "Johnson, Ryan": 78.0,
 "Johnson, Seth": 73.0,
@@ -1541,6 +1544,7 @@
 "Meisinger, Ryan": 76.0,
 "Mejia, Erick": 72.0,
 "Mejia, Juan": 75.0,
+"Mejia, Naoel": 77.0,
 "Mej\u00eda, Francisco": 68.0,
 "Mej\u00eda, Humberto": 76.0,
 "Mej\u00eda, J.C.": 78.0,
@@ -1551,11 +1555,13 @@
 "Mena, Cristian": 74.0,
 "Mendick, Danny": 70.0,
 "Mendoza, Carlos": 66.0,
+"Mendoza, Jordarlin": 72.0,
 "Meneses, Joey": 76.0,
 "Menez, Conner": 74.0,
 "Mengden, Daniel": 73.0,
 "Mercado, Michael": 76.0,
 "Mercado, \u00d3scar": 73.0,
+"Mercedes, Ernesto": 74.0,
 "Mercedes, Yerm\u00edn": 71.0,
 "Merda, Hayden": 78.0,
 "Merrifield, Whit": 73.0,
@@ -1830,6 +1836,7 @@
 "Pereira, Everson": 71.0,
 "Perez, Hector": 75.0,
 "Perez, Junior": 72.0,
+"Perez, Michael": 75.0,
 "Perez, Salvador": 74.0,
 "Perkins, Blake": 72.0,
 "Perkins, Jack": 73.0,
@@ -1927,6 +1934,7 @@
 "Raley, Luke": 75.0,
 "Ralston, Jack": 78.0,
 "Ramirez, Emmanuel": 74.0,
+"Ramirez, Luis": 75.0,
 "Ramirez, Nick": 76.0,
 "Ramirez, No\u00e9": 75.0,
 "Ramos, AJ": 70.0,
@@ -1949,6 +1957,7 @@
 "Ray, Dylan": 75.0,
 "Ray, Robbie": 74.0,
 "Raya, Marco": 73.0,
+"Rayo, Oscar": 73.0,
 "Rea, Colin": 77.0,
 "Realmuto, J.T.": 72.0,
 "Reddick, Josh": 74.0,
@@ -3852,6 +3861,9 @@
 "Carpenter, Matt": [
 572761
 ],
+"Carpio, Samuel": [
+815704
+],
 "Carr, Kyle": [
 694805
 ],
@@ -4167,6 +4179,9 @@
 ],
 "Correa, Carlos": [
 621043
+],
+"Correa, Danis": [
+672550
 ],
 "Cortes, Carlos": [
 666126
@@ -6164,6 +6179,9 @@
 "Johnson, Ivan": [
 671155
 ],
+"Johnson, Marques": [
+688730
+],
 "Johnson, Pierce": [
 572955
 ],
@@ -7328,6 +7346,9 @@
 "Mejia, Juan": [
 675848
 ],
+"Mejia, Naoel": [
+811638
+],
 "Mej\u00eda, Francisco": [
 642336
 ],
@@ -7358,6 +7379,9 @@
 "Mendoza, Carlos": [
 685332
 ],
+"Mendoza, Jordarlin": [
+702212
+],
 "Meneses, Joey": [
 608841
 ],
@@ -7372,6 +7396,9 @@
 ],
 "Mercado, \u00d3scar": [
 640458
+],
+"Mercedes, Ernesto": [
+800233
 ],
 "Mercedes, Yerm\u00edn": [
 606213
@@ -8197,6 +8224,9 @@
 "Perez, Junior": [
 678577
 ],
+"Perez, Michael": [
+805872
+],
 "Perez, Salvador": [
 521692
 ],
@@ -8488,6 +8518,9 @@
 "Ramirez, Emmanuel": [
 642629
 ],
+"Ramirez, Luis": [
+802092
+],
 "Ramirez, Nick": [
 598286
 ],
@@ -8553,6 +8586,9 @@
 ],
 "Raya, Marco": [
 694397
+],
+"Rayo, Oscar": [
+699325
 ],
 "Rea, Colin": [
 607067
@@ -10810,5 +10846,5 @@
 ]
 },
 "league_mean": 73.75,
-"n": 2700
+"n": 2709
 }
