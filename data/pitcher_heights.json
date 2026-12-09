@@ -1507,6 +1507,7 @@
 "McDaniels, Garrett": 74.0,
 "McDermott, Chayce": 75.0,
 "McDonald, Trevor": 72.0,
+"McDonough, LJ": 75.0,
 "McDonough, Tyler": 68.0,
 "McDougal, Tanner": 77.0,
 "McFarland, T.J.": 75.0,
@@ -7240,6 +7241,9 @@
 "McDonald, Trevor": [
 686790
 ],
+"McDonough, LJ": [
+690229
+],
 "McDonough, Tyler": [
 694812
 ],
@@ -10866,5 +10870,5 @@
 ]
 },
 "league_mean": 73.75,
-"n": 2714
+"n": 2715
 }
