@@ -2469,6 +2469,7 @@
 "Ur\u00edas, Luis": 69.0,
 "Ur\u00edas, Ram\u00f3n": 69.0,
 "Uwasawa, Naoyuki": 73.0,
+"Uzcategui, Jonas": 72.0,
 "Valaika, Pat": 72.0,
 "Valdez, C\u00e9sar": 74.0,
 "Valdez, Esmerlyn": 74.0,
@@ -10128,6 +10129,9 @@
 "Uwasawa, Naoyuki": [
 683822
 ],
+"Uzcategui, Jonas": [
+801387
+],
 "Valaika, Pat": [
 642162
 ],
@@ -10862,5 +10866,5 @@
 ]
 },
 "league_mean": 73.75,
-"n": 2713
+"n": 2714
 }
