@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-02",
+ "generatedAt": "2026-12-10",
  "ageSeason": 2027,
  "statedRoles": {
   "571945": "SP",
@@ -620,15 +620,6 @@
    ],
    "fgStatus": "IS_FA",
    "age": 34
-  },
-  {
-   "mlbId": 606115,
-   "name": "Arcia, Orlando",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 32
   },
   {
    "mlbId": 606965,
@@ -1786,14 +1777,6 @@
    "age": 32
   },
   {
-   "mlbId": 668834,
-   "name": "McGee, Easton",
-   "sources": [
-    "elected"
-   ],
-   "age": 29
-  },
-  {
    "mlbId": 668942,
    "name": "Rojas, Josh",
    "sources": [
@@ -2486,14 +2469,6 @@
    "name": "Prieto, César",
    "sources": [
     "dfa-limbo"
-   ],
-   "age": 28
-  },
-  {
-   "mlbId": 694363,
-   "name": "Shuster, Jared",
-   "sources": [
-    "elected"
    ],
    "age": 28
   },

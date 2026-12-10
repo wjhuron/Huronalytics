@@ -443,6 +443,9 @@ REMOVED = {
     656484: 'Tristan Gray, per Wally 2026-12-02 (signed on the offseason sheet, read 2026-12-02)',
     676604: 'Tyler Zuber, per Wally 2026-12-02 (signed on the offseason sheet, read 2026-12-02)',
     670090: 'Wyatt Mills, per Wally 2026-12-02 (signed on the offseason sheet, read 2026-12-02)',
+    668834: 'Easton McGee, Hiroshima (NPB), per Wally 2026-12-10 (signed on the offseason sheet, read 2026-12-10)',
+    694363: 'Jared Shuster, Yakult (NPB), per Wally 2026-12-10 (signed on the offseason sheet, read 2026-12-10)',
+    606115: 'Orlando Arcia, CIN (MiLB), per Wally 2026-12-10 (signed on the offseason sheet, read 2026-12-10)',
 }
 # Role stated by hand, per Wally 2026-11-28: these pitchers read SP on the Free Agents tab and take the starter hpWAR
 # (scripts/builders/build_hpwar.py reads `role` from the JSON), although under half of their 2026 games were starts. The
