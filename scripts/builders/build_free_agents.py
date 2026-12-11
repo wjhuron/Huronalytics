@@ -446,6 +446,10 @@ REMOVED = {
     668834: 'Easton McGee, Hiroshima (NPB), per Wally 2026-12-10 (signed on the offseason sheet, read 2026-12-10)',
     694363: 'Jared Shuster, Yakult (NPB), per Wally 2026-12-10 (signed on the offseason sheet, read 2026-12-10)',
     606115: 'Orlando Arcia, CIN (MiLB), per Wally 2026-12-10 (signed on the offseason sheet, read 2026-12-10)',
+    664238: 'Dylan Moore, DET (MiLB), per Wally 2026-12-11 (signed on the offseason sheet, read 2026-12-11)',
+    683155: 'Joey Estes, DET (MiLB), per Wally 2026-12-11 (signed on the offseason sheet, read 2026-12-11)',
+    621366: 'Ryan Borucki, TBR (MiLB), per Wally 2026-12-11 (signed on the offseason sheet, read 2026-12-11)',
+    680573: 'Simeon Woods Richardson, MIL (MiLB), per Wally 2026-12-11 (signed on the offseason sheet, read 2026-12-11)',
 }
 # Role stated by hand, per Wally 2026-11-28: these pitchers read SP on the Free Agents tab and take the starter hpWAR
 # (scripts/builders/build_hpwar.py reads `role` from the JSON), although under half of their 2026 games were starts. The

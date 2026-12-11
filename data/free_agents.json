@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-10",
+ "generatedAt": "2026-12-11",
  "ageSeason": 2027,
  "statedRoles": {
   "571945": "SP",
@@ -828,15 +828,6 @@
    "age": 33
   },
   {
-   "mlbId": 621366,
-   "name": "Borucki, Ryan",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 33
-  },
-  {
    "mlbId": 621381,
    "name": "Strahm, Matt",
    "sources": [
@@ -1608,15 +1599,6 @@
    "age": 34
   },
   {
-   "mlbId": 664238,
-   "name": "Moore, Dylan",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 34
-  },
-  {
    "mlbId": 664353,
    "name": "Urquidy, José",
    "sources": [
@@ -2184,15 +2166,6 @@
    "age": 26
   },
   {
-   "mlbId": 680573,
-   "name": "Woods Richardson, Simeon",
-   "sources": [
-    "elected"
-   ],
-   "age": 26,
-   "role": "SP"
-  },
-  {
    "mlbId": 680577,
    "name": "Keirsey Jr., DaShawn",
    "sources": [
@@ -2311,14 +2284,6 @@
     "elected"
    ],
    "age": 31
-  },
-  {
-   "mlbId": 683155,
-   "name": "Estes, Joey",
-   "sources": [
-    "elected"
-   ],
-   "age": 25
   },
   {
    "mlbId": 684049,
