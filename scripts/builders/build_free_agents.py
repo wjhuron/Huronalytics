@@ -450,6 +450,8 @@ REMOVED = {
     683155: 'Joey Estes, DET (MiLB), per Wally 2026-12-11 (signed on the offseason sheet, read 2026-12-11)',
     621366: 'Ryan Borucki, TBR (MiLB), per Wally 2026-12-11 (signed on the offseason sheet, read 2026-12-11)',
     680573: 'Simeon Woods Richardson, MIL (MiLB), per Wally 2026-12-11 (signed on the offseason sheet, read 2026-12-11)',
+    672578: 'Carlos Hernández, Yokohama (NPB), per Wally 2026-12-12 (signed on the offseason sheet, read 2026-12-12)',
+    606160: 'Rafael Montero, NYM (MiLB), per Wally 2026-12-12 (signed on the offseason sheet, read 2026-12-12; hand-added in SEASON_RELEASED, so no New Team cell)',
 }
 # Role stated by hand, per Wally 2026-11-28: these pitchers read SP on the Free Agents tab and take the starter hpWAR
 # (scripts/builders/build_hpwar.py reads `role` from the JSON), although under half of their 2026 games were starts. The

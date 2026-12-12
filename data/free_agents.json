@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-11",
+ "generatedAt": "2026-12-12",
  "ageSeason": 2027,
  "statedRoles": {
   "571945": "SP",
@@ -2012,14 +2012,6 @@
     "elected"
    ],
    "age": 27
-  },
-  {
-   "mlbId": 672578,
-   "name": "Hernández, Carlos",
-   "sources": [
-    "elected"
-   ],
-   "age": 30
   },
   {
    "mlbId": 672820,
