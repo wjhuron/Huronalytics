@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-12",
+ "generatedAt": "2026-12-14",
  "ageSeason": 2027,
  "statedRoles": {
   "571945": "SP",
@@ -455,15 +455,6 @@
   {
    "mlbId": 596001,
    "name": "Junis, Jakob",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 34
-  },
-  {
-   "mlbId": 596103,
-   "name": "Slater, Austin",
    "sources": [
     "fangraphs"
    ],
@@ -1173,14 +1164,6 @@
    "age": 30
   },
   {
-   "mlbId": 647315,
-   "name": "Pop, Zach",
-   "sources": [
-    "elected"
-   ],
-   "age": 30
-  },
-  {
    "mlbId": 649966,
    "name": "Urías, Luis",
    "sources": [
@@ -1850,14 +1833,6 @@
    "age": 27
   },
   {
-   "mlbId": 669360,
-   "name": "Cruz, Trei",
-   "sources": [
-    "elected"
-   ],
-   "age": 28
-  },
-  {
    "mlbId": 669371,
    "name": "Henry, Cole",
    "sources": [
@@ -2436,14 +2411,6 @@
     "dfa-limbo"
    ],
    "age": 26
-  },
-  {
-   "mlbId": 702352,
-   "name": "Bivens, Spencer",
-   "sources": [
-    "dfa-limbo"
-   ],
-   "age": 33
   },
   {
    "mlbId": 808970,
