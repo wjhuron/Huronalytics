@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-15",
+ "generatedAt": "2026-12-16",
  "ageSeason": 2027,
  "statedRoles": {
   "571945": "SP",
@@ -852,14 +852,6 @@
     "elected"
    ],
    "age": 35
-  },
-  {
-   "mlbId": 622694,
-   "name": "Hernández, Elieser",
-   "sources": [
-    "elected"
-   ],
-   "age": 32
   },
   {
    "mlbId": 622761,

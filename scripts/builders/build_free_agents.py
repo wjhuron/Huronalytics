@@ -460,6 +460,7 @@ REMOVED = {
     689520: 'Cody Laweryson, MIL (MiLB), per Wally 2026-12-15 (signed on the offseason sheet, read 2026-12-15)',
     669212: 'Eli Morgan, NYY (MiLB), per Wally 2026-12-15 (signed on the offseason sheet, read 2026-12-15)',
     623437: 'Justin Topa, KCR (MiLB), per Wally 2026-12-15 (signed on the offseason sheet, read 2026-12-15)',
+    622694: 'Elieser Hernández, ATL (MiLB), per Wally 2026-12-16 (signed on the offseason sheet, read 2026-12-16)',
 }
 # Role stated by hand, per Wally 2026-11-28: these pitchers read SP on the Free Agents tab and take the starter hpWAR
 # (scripts/builders/build_hpwar.py reads `role` from the JSON), although under half of their 2026 games were starts. The
