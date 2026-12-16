@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-14",
+ "generatedAt": "2026-12-15",
  "ageSeason": 2027,
  "statedRoles": {
   "571945": "SP",
@@ -886,14 +886,6 @@
     "released"
    ],
    "age": 32
-  },
-  {
-   "mlbId": 623437,
-   "name": "Topa, Justin",
-   "sources": [
-    "elected"
-   ],
-   "age": 36
   },
   {
    "mlbId": 624424,
@@ -1792,14 +1784,6 @@
    "age": 32
   },
   {
-   "mlbId": 669212,
-   "name": "Morgan, Eli",
-   "sources": [
-    "elected"
-   ],
-   "age": 31
-  },
-  {
    "mlbId": 669256,
    "name": "Solak, Nick",
    "sources": [
@@ -2261,14 +2245,6 @@
    "age": 26
   },
   {
-   "mlbId": 685005,
-   "name": "Roa, Christian",
-   "sources": [
-    "elected"
-   ],
-   "age": 28
-  },
-  {
    "mlbId": 686678,
    "name": "Solesky, Chase",
    "sources": [
@@ -2345,14 +2321,6 @@
    "name": "Brieske, Beau",
    "sources": [
     "dfa-limbo"
-   ],
-   "age": 29
-  },
-  {
-   "mlbId": 689520,
-   "name": "Laweryson, Cody",
-   "sources": [
-    "elected"
    ],
    "age": 29
   },

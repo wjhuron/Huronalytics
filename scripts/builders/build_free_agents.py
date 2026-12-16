@@ -456,6 +456,10 @@ REMOVED = {
     669360: 'Trei Cruz, COL (MiLB), per Wally 2026-12-14 (signed on the offseason sheet, read 2026-12-14)',
     647315: 'Zach Pop, ARI (MiLB), per Wally 2026-12-14 (signed on the offseason sheet, read 2026-12-14)',
     702352: 'Spencer Bivens, Doosan (KBO), per Wally 2026-12-14 (signed on the offseason sheet, read 2026-12-14; was in LOCKOUT_LIMBO, his sheet row has no date)',
+    685005: 'Christian Roa, KCR (MiLB), per Wally 2026-12-15 (signed on the offseason sheet, read 2026-12-15)',
+    689520: 'Cody Laweryson, MIL (MiLB), per Wally 2026-12-15 (signed on the offseason sheet, read 2026-12-15)',
+    669212: 'Eli Morgan, NYY (MiLB), per Wally 2026-12-15 (signed on the offseason sheet, read 2026-12-15)',
+    623437: 'Justin Topa, KCR (MiLB), per Wally 2026-12-15 (signed on the offseason sheet, read 2026-12-15)',
 }
 # Role stated by hand, per Wally 2026-11-28: these pitchers read SP on the Free Agents tab and take the starter hpWAR
 # (scripts/builders/build_hpwar.py reads `role` from the JSON), although under half of their 2026 games were starts. The
