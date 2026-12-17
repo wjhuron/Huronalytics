@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-16",
+ "generatedAt": "2026-12-17",
  "ageSeason": 2027,
  "statedRoles": {
   "571945": "SP",
@@ -2219,14 +2219,6 @@
     "dfa-limbo"
    ],
    "age": 27
-  },
-  {
-   "mlbId": 683021,
-   "name": "Stefanic, Michael",
-   "sources": [
-    "elected"
-   ],
-   "age": 31
   },
   {
    "mlbId": 684049,
