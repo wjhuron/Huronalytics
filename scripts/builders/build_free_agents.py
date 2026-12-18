@@ -465,6 +465,7 @@ REMOVED = {
     656577: 'Alex Jackson, TOR (MiLB), per Wally 2026-12-18 (signed on the offseason sheet, read 2026-12-18)',
     671286: 'Johnathan Rodríguez, PHI (MiLB), per Wally 2026-12-18 (signed on the offseason sheet, read 2026-12-18)',
     686823: 'Will Brennan, CIN (MiLB), per Wally 2026-12-18 (signed on the offseason sheet, read 2026-12-18)',
+    666397: 'Edouard Julien, NC (KBO), per Wally 2026-12-18 (signed on the offseason sheet, read 2026-12-18)',
 }
 # Role stated by hand, per Wally 2026-11-28: these pitchers read SP on the Free Agents tab and take the starter hpWAR
 # (scripts/builders/build_hpwar.py reads `role` from the JSON), although under half of their 2026 games were starts. The
