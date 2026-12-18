@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-17",
+ "generatedAt": "2026-12-18",
  "ageSeason": 2027,
  "statedRoles": {
   "571945": "SP",
@@ -1219,14 +1219,6 @@
    "age": 34
   },
   {
-   "mlbId": 656577,
-   "name": "Jackson, Alex",
-   "sources": [
-    "elected"
-   ],
-   "age": 31
-  },
-  {
    "mlbId": 656582,
    "name": "Joe, Connor",
    "sources": [
@@ -1925,14 +1917,6 @@
    "age": 28
   },
   {
-   "mlbId": 671286,
-   "name": "Rodríguez, Johnathan",
-   "sources": [
-    "elected"
-   ],
-   "age": 27
-  },
-  {
    "mlbId": 671345,
    "name": "Foley, Jason",
    "sources": [
@@ -2241,14 +2225,6 @@
    "name": "La Sorsa, Joe",
    "sources": [
     "released"
-   ],
-   "age": 29
-  },
-  {
-   "mlbId": 686823,
-   "name": "Brennan, Will",
-   "sources": [
-    "elected"
    ],
    "age": 29
   },
