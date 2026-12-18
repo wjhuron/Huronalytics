@@ -31,15 +31,15 @@ aaa_hitter_quantiles_rs.json. The site fetches it directly; no pipeline run is n
     update is needed.
     (the sheet as File > Download > Microsoft Excel, or the {tab: rows} JSON the sync tools use)
 
-The same run also writes data/rule5_eligible.json, the rows behind the Rule 5 tabs (2026-11-30, per Wally): the players of
+With --rule5 the run also writes data/rule5_eligible.json, the rows of the Rule 5 tabs (2026-11-30; the tabs left the site
+and the file left the repo on 2026-12-18, per Wally, so a run with no flag writes no Rule 5 file): the players of
 a Rule 5 eligibility list (CSV: Player, Team, Pos, Age, FV, Org Rank, Level, Signed, Bats, Throws, Acquired) who have 2026
 Triple-A data in the same pools. Same row format, same rulers, same Triple-A average row; `team` is his organization.
 The list holds no ids, so a player is matched to a pool player by name AND birth date (the list's Age against the
 official line's birth date), then by hand for a spelling the list writes another way (RULE5_IDS). A name with no pool
 player of that age is left out: no Triple-A data, which is the tab's rule. A player who is on a Free Agents tab (the
 MLB list, data/free_agents.json, or a row of the AAA Free Agents tabs) is left out too (per Wally 2026-11-30).
-    --rule5 /path/to/rule-5-all.csv   read a new list; with no flag the run uses the last list read
-                                      (data/_milb2026/rule5_list.csv), and writes no Rule 5 file when there is none.
+    --rule5 /path/to/rule-5-all.csv   read this list (the last one read is kept at data/_milb2026/rule5_list.csv)
 Since 2026-12-04 (per Wally: no MLB phase of the Rule 5 Draft) the list is the MINOR LEAGUE phase list,
 data/_milb2026/rule5_minors_list.csv, made from the rows of the `2026 Rule 5` workbook. It carries an mlbId column, and
 a row with an mlbId is matched by that id alone (its Age can be blank). The rows of the same players below Triple-A
@@ -469,8 +469,6 @@ def main():
         if not os.path.exists(r5_path):
             sys.exit(f'No file at {r5_path}. Nothing read, nothing written.')
         del args[i:i + 2]
-    elif os.path.exists(R5_COPY):
-        r5_path = R5_COPY
     if len(args) > 1:
         sys.exit(__doc__)
     # Settle the sheet BEFORE any slow read, so a wrong path stops the run at once.
@@ -817,7 +815,7 @@ def main():
 
     # ---- the Rule 5 tabs: the same rows for the players of the Rule 5 list
     if r5_path is None:
-        print(f'Rule 5: no list (no --rule5 path and no {os.path.relpath(R5_COPY, ROOT)}); {os.path.relpath(OUT_R5, ROOT)} not written.')
+        print(f'Rule 5: no --rule5 path; {os.path.relpath(OUT_R5, ROOT)} not written (the tabs left the site on 2026-12-18).')
         return
     all_lines = {**lines['hitting'], **lines['pitching']}
     pool_ids = {int(k) for k in pool_p['pitchers']} | {int(k) for k in pool_h}
