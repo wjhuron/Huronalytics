@@ -83,16 +83,9 @@ const DataStore = {
   // and committed by hand, so it also loads with no-cache. Rows are final:
   // values and Triple-A percentiles come from the builder, nothing is
   // re-aggregated here. `_noPage` stops the name link (no player page data).
-  // The Rule 5 tabs (2026-11-30) are the same kind of list from the same
-  // builder: data/rule5_eligible.json. STATIC_LISTS maps the DataStore key
-  // (app.js STATIC_LIST_OF) to its file.
+  // STATIC_LISTS maps the DataStore key (app.js STATIC_LIST_OF) to its file.
   aaaFreeAgents: null,
-  rule5: null,
-  // Rule 5 Misc tabs (2026-12-04): the same players' rows below Triple-A, on the
-  // Florida State League ruler (scripts/builders/build_rule5_misc.py).
-  rule5Misc: null,
-  STATIC_LISTS: { aaaFreeAgents: 'data/aaa_free_agents.json', rule5: 'data/rule5_eligible.json',
-                  rule5Misc: 'data/rule5_misc.json' },
+  STATIC_LISTS: { aaaFreeAgents: 'data/aaa_free_agents.json' },
   _staticListPromise: {},
   loadStaticList: function (key) {
     var self = this;
