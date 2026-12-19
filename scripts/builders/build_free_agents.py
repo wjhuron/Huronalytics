@@ -466,6 +466,11 @@ REMOVED = {
     671286: 'Johnathan Rodríguez, PHI (MiLB), per Wally 2026-12-18 (signed on the offseason sheet, read 2026-12-18)',
     686823: 'Will Brennan, CIN (MiLB), per Wally 2026-12-18 (signed on the offseason sheet, read 2026-12-18)',
     666397: 'Edouard Julien, NC (KBO), per Wally 2026-12-18 (signed on the offseason sheet, read 2026-12-18)',
+    669060: 'Bryse Wilson, CIN (MiLB), per Wally 2026-12-19 (signed on the offseason sheet, read 2026-12-19)',
+    675989: 'Cody Bolton, CHC (MiLB), per Wally 2026-12-19 (signed on the offseason sheet, read 2026-12-19)',
+    665506: 'Cristian Pache, NYM (MiLB), per Wally 2026-12-19 (signed on the offseason sheet, read 2026-12-19)',
+    680704: 'Nick Sandlin, ATL (MiLB), per Wally 2026-12-19 (signed on the offseason sheet, read 2026-12-19)',
+    688497: 'Taylor Rashi, NYY (MiLB), per Wally 2026-12-19 (signed on the offseason sheet, read 2026-12-19)',
 }
 # Role stated by hand, per Wally 2026-11-28: these pitchers read SP on the Free Agents tab and take the starter hpWAR
 # (scripts/builders/build_hpwar.py reads `role` from the JSON), although under half of their 2026 games were starts. The

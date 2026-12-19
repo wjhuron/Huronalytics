@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-18",
+ "generatedAt": "2026-12-19",
  "ageSeason": 2027,
  "statedRoles": {
   "571945": "SP",
@@ -1576,14 +1576,6 @@
    "age": 30
   },
   {
-   "mlbId": 665506,
-   "name": "Pache, Cristian",
-   "sources": [
-    "elected"
-   ],
-   "age": 28
-  },
-  {
    "mlbId": 665861,
    "name": "Rivero, Sebastián",
    "sources": [
@@ -1725,14 +1717,6 @@
     "elected"
    ],
    "age": 28
-  },
-  {
-   "mlbId": 669060,
-   "name": "Wilson, Bryse",
-   "sources": [
-    "elected"
-   ],
-   "age": 29
   },
   {
    "mlbId": 669087,
@@ -1989,14 +1973,6 @@
    "age": 31
   },
   {
-   "mlbId": 675989,
-   "name": "Bolton, Cody",
-   "sources": [
-    "elected"
-   ],
-   "age": 29
-  },
-  {
    "mlbId": 676051,
    "name": "Heuer, Codi",
    "sources": [
@@ -2111,14 +2087,6 @@
   {
    "mlbId": 680702,
    "name": "Gerber, Joey",
-   "sources": [
-    "released"
-   ],
-   "age": 30
-  },
-  {
-   "mlbId": 680704,
-   "name": "Sandlin, Nick",
    "sources": [
     "released"
    ],
@@ -2259,14 +2227,6 @@
     "released"
    ],
    "age": 29
-  },
-  {
-   "mlbId": 688497,
-   "name": "Rashi, Taylor",
-   "sources": [
-    "elected"
-   ],
-   "age": 31
   },
   {
    "mlbId": 689225,
