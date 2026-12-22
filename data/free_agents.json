@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-19",
+ "generatedAt": "2026-12-22",
  "ageSeason": 2027,
  "statedRoles": {
   "571945": "SP",
@@ -194,15 +194,6 @@
    ],
    "fgStatus": "IS_FA",
    "age": 36
-  },
-  {
-   "mlbId": 547179,
-   "name": "Lorenzen, Michael",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 35
   },
   {
    "mlbId": 548384,
@@ -1337,14 +1328,6 @@
    "age": 32
   },
   {
-   "mlbId": 662144,
-   "name": "Keller, Brian",
-   "sources": [
-    "elected"
-   ],
-   "age": 33
-  },
-  {
    "mlbId": 663362,
    "name": "Waldron, Matt",
    "sources": [
@@ -1824,14 +1807,6 @@
     "released"
    ],
    "age": 29
-  },
-  {
-   "mlbId": 669920,
-   "name": "Alexander, Jason",
-   "sources": [
-    "elected"
-   ],
-   "age": 34
   },
   {
    "mlbId": 670032,

@@ -471,6 +471,9 @@ REMOVED = {
     665506: 'Cristian Pache, NYM (MiLB), per Wally 2026-12-19 (signed on the offseason sheet, read 2026-12-19)',
     680704: 'Nick Sandlin, ATL (MiLB), per Wally 2026-12-19 (signed on the offseason sheet, read 2026-12-19)',
     688497: 'Taylor Rashi, NYY (MiLB), per Wally 2026-12-19 (signed on the offseason sheet, read 2026-12-19)',
+    662144: 'Brian Keller, PHI (MiLB), per Wally 2026-12-22 (signed on the offseason sheet, read 2026-12-22)',
+    669920: 'Jason Alexander, NC (KBO), per Wally 2026-12-22 (signed on the offseason sheet, read 2026-12-22)',
+    547179: 'Michael Lorenzen, per Wally 2026-12-22 (not on the offseason sheet: elected free agency 2026-09-21, before the sheet starts)',
 }
 # Role stated by hand, per Wally 2026-11-28: these pitchers read SP on the Free Agents tab and take the starter hpWAR
 # (scripts/builders/build_hpwar.py reads `role` from the JSON), although under half of their 2026 games were starts. The
