@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-22",
+ "generatedAt": "2026-12-25",
  "ageSeason": 2027,
  "statedRoles": {
   "571945": "SP",
@@ -519,15 +519,6 @@
    "age": 34
   },
   {
-   "mlbId": 605154,
-   "name": "Brebbia, John",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 37
-  },
-  {
    "mlbId": 605156,
    "name": "Brooks, Aaron",
    "sources": [
@@ -693,15 +684,6 @@
    "age": 33
   },
   {
-   "mlbId": 608372,
-   "name": "Sugano, Tomoyuki",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 37
-  },
-  {
    "mlbId": 608566,
    "name": "Márquez, Germán",
    "sources": [
@@ -835,14 +817,6 @@
    ],
    "fgStatus": "IS_FA",
    "age": 33
-  },
-  {
-   "mlbId": 621550,
-   "name": "Wisdom, Patrick",
-   "sources": [
-    "elected"
-   ],
-   "age": 35
   },
   {
    "mlbId": 622761,
@@ -1045,15 +1019,6 @@
    "age": 32
   },
   {
-   "mlbId": 642152,
-   "name": "Trivino III, Lou",
-   "sources": [
-    "fangraphs"
-   ],
-   "fgStatus": "IS_FA",
-   "age": 35
-  },
-  {
    "mlbId": 642215,
    "name": "Wilson, Weston",
    "sources": [
@@ -1174,14 +1139,6 @@
    ],
    "fgStatus": "IS_FA",
    "age": 30
-  },
-  {
-   "mlbId": 656413,
-   "name": "Fairchild, Stuart",
-   "sources": [
-    "elected"
-   ],
-   "age": 31
   },
   {
    "mlbId": 656427,
@@ -1343,14 +1300,6 @@
    ],
    "fgStatus": "IS_FA",
    "age": 33
-  },
-  {
-   "mlbId": 663465,
-   "name": "Allard, Kolby",
-   "sources": [
-    "elected"
-   ],
-   "age": 29
   },
   {
    "mlbId": 663554,
@@ -1827,14 +1776,6 @@
    "age": 33
   },
   {
-   "mlbId": 670242,
-   "name": "Wallner, Matt",
-   "sources": [
-    "elected"
-   ],
-   "age": 29
-  },
-  {
    "mlbId": 670871,
    "name": "Zuñiga, Guillo",
    "sources": [
@@ -1996,14 +1937,6 @@
    "age": 32
   },
   {
-   "mlbId": 677008,
-   "name": "Kjerstad, Heston",
-   "sources": [
-    "released"
-   ],
-   "age": 28
-  },
-  {
    "mlbId": 677950,
    "name": "Thomas, Alek",
    "sources": [
@@ -2074,14 +2007,6 @@
     "elected"
    ],
    "age": 31
-  },
-  {
-   "mlbId": 681546,
-   "name": "Outman, James",
-   "sources": [
-    "elected"
-   ],
-   "age": 30
   },
   {
    "mlbId": 681806,

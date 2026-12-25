@@ -474,6 +474,15 @@ REMOVED = {
     662144: 'Brian Keller, PHI (MiLB), per Wally 2026-12-22 (signed on the offseason sheet, read 2026-12-22)',
     669920: 'Jason Alexander, NC (KBO), per Wally 2026-12-22 (signed on the offseason sheet, read 2026-12-22)',
     547179: 'Michael Lorenzen, per Wally 2026-12-22 (not on the offseason sheet: elected free agency 2026-09-21, before the sheet starts)',
+    677008: 'Heston Kjerstad, LAD (MiLB), per Wally 2026-12-25 (signed on the offseason sheet, read 2026-12-25)',
+    681546: 'James Outman, STL (MiLB), per Wally 2026-12-25 (signed on the offseason sheet, read 2026-12-25)',
+    605154: 'John Brebbia, ATH (MiLB), per Wally 2026-12-25 (signed on the offseason sheet, read 2026-12-25)',
+    663465: 'Kolby Allard, CIN (MiLB), per Wally 2026-12-25 (signed on the offseason sheet, read 2026-12-25)',
+    642152: 'Lou Trivino III, PHI (MiLB), per Wally 2026-12-25 (signed on the offseason sheet, read 2026-12-25)',
+    670242: 'Matt Wallner, Hanshin (NPB), per Wally 2026-12-25 (signed on the offseason sheet, read 2026-12-25)',
+    621550: 'Patrick Wisdom, Hanshin (NPB), per Wally 2026-12-25 (signed on the offseason sheet, read 2026-12-25)',
+    656413: 'Stuart Fairchild, Hanwha (KBO), per Wally 2026-12-25 (signed on the offseason sheet, read 2026-12-25)',
+    608372: 'Tomoyuki Sugano, Yomiuri (NPB), per Wally 2026-12-25 (signed on the offseason sheet, read 2026-12-25)',
 }
 # Role stated by hand, per Wally 2026-11-28: these pitchers read SP on the Free Agents tab and take the starter hpWAR
 # (scripts/builders/build_hpwar.py reads `role` from the JSON), although under half of their 2026 games were starts. The
