@@ -483,6 +483,11 @@ REMOVED = {
     621550: 'Patrick Wisdom, Hanshin (NPB), per Wally 2026-12-25 (signed on the offseason sheet, read 2026-12-25)',
     656413: 'Stuart Fairchild, Hanwha (KBO), per Wally 2026-12-25 (signed on the offseason sheet, read 2026-12-25)',
     608372: 'Tomoyuki Sugano, Yomiuri (NPB), per Wally 2026-12-25 (signed on the offseason sheet, read 2026-12-25)',
+    608344: 'Cole Irvin, SDP (MiLB), per Wally 2026-12-26 (signed on the offseason sheet, read 2026-12-26)',
+    682445: 'Domingo González, PHI (MiLB), per Wally 2026-12-26 (signed on the offseason sheet, read 2026-12-26)',
+    646242: 'Jhonathan Díaz, TOR (MiLB), per Wally 2026-12-26 (signed on the offseason sheet, read 2026-12-26)',
+    693312: 'Kyle Nicolas, Orix (NPB), per Wally 2026-12-26 (signed on the offseason sheet, read 2026-12-26)',
+    665861: 'Sebastián Rivero, DET (MiLB), per Wally 2026-12-26 (signed on the offseason sheet, read 2026-12-26)',
 }
 # Role stated by hand, per Wally 2026-11-28: these pitchers read SP on the Free Agents tab and take the starter hpWAR
 # (scripts/builders/build_hpwar.py reads `role` from the JSON), although under half of their 2026 games were starts. The

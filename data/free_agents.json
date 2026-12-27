@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-25",
+ "generatedAt": "2026-12-26",
  "ageSeason": 2027,
  "statedRoles": {
   "571945": "SP",
@@ -658,14 +658,6 @@
    "age": 32
   },
   {
-   "mlbId": 608344,
-   "name": "Irvin, Cole",
-   "sources": [
-    "elected"
-   ],
-   "age": 33
-  },
-  {
    "mlbId": 608348,
    "name": "Kelly, Carson",
    "sources": [
@@ -1096,14 +1088,6 @@
    "age": 32
   },
   {
-   "mlbId": 646242,
-   "name": "Díaz, Jhonathan",
-   "sources": [
-    "elected"
-   ],
-   "age": 30
-  },
-  {
    "mlbId": 649966,
    "name": "Urías, Luis",
    "sources": [
@@ -1506,14 +1490,6 @@
     "elected"
    ],
    "age": 30
-  },
-  {
-   "mlbId": 665861,
-   "name": "Rivero, Sebastián",
-   "sources": [
-    "elected"
-   ],
-   "age": 28
   },
   {
    "mlbId": 666126,
@@ -2041,14 +2017,6 @@
    "age": 30
   },
   {
-   "mlbId": 682445,
-   "name": "Gonzalez, Domingo",
-   "sources": [
-    "elected"
-   ],
-   "age": 27
-  },
-  {
    "mlbId": 682641,
    "name": "Matos, Luis",
    "sources": [
@@ -2165,14 +2133,6 @@
    "name": "Sabato, Aaron",
    "sources": [
     "elected"
-   ],
-   "age": 28
-  },
-  {
-   "mlbId": 693312,
-   "name": "Nicolas, Kyle",
-   "sources": [
-    "released"
    ],
    "age": 28
   },
