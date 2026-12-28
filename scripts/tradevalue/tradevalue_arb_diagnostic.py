@@ -32,7 +32,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import tradevalue_snapshot as snap
-from tradevalue_engine import CONFIG, rate_for
+from tradevalue_engine import CONFIG, field_value
 
 
 def main():
@@ -61,7 +61,7 @@ def main():
                 continue
             arb_year = service - 2
             pred = max(780_000,
-                       CONFIG["arbLadder"][arb_year] * rate_for(war_proj) * war_proj)
+                       CONFIG["arbLadder"][arb_year] * field_value(war_proj, 1))
             g, gs = rec.get("gPit", 0), rec.get("gsPit", 0)
             if per.get("pitcher"):
                 role = "RP" if (g >= 8 and gs / g < 0.3) else "SP"

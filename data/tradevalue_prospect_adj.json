@@ -1,13 +1,26 @@
 {
  "coefs": {
-  "etaGap": -0.2988955570336031,
-  "ageGap": 0.07027822203992293,
-  "riskOrd": -0.25431945982872256,
-  "posSS": 0.15147887261901422,
-  "rankGap": -0.21083406427929552,
-  "hasRank": 0.235228692126694
+  "etaGap": -0.3673808744565689,
+  "ageGap": 0.06510950888600417,
+  "riskOrd": -0.19780226564534203,
+  "posSS": 0.14446251525979562,
+  "rankGap": -0.20619987839044157,
+  "hasRank": 0.2589446200434065
  },
- "form": "relative",
+ "intercept": -0.17265155709057248,
+ "form": "exponential",
+ "linearCoefs": {
+  "etaGap": -0.2988955570336033,
+  "ageGap": 0.0702782220399229,
+  "riskOrd": -0.2543194598287221,
+  "posSS": 0.15147887261901427,
+  "rankGap": -0.2108340642792955,
+  "hasRank": 0.23522869212669417
+ },
+ "multRange": [
+  0.20287907007862624,
+  2.5910082752120402
+ ],
  "featureRanges": {
   "etaGap": [
    -2.193181818181756,
@@ -206,5 +219,5 @@
    "n": 378
   }
  },
- "fitNote": "relative-space refit: y = (realized - cellMean)/cellMean, cells mean>=0.5; LOSO-validated 2017-2021"
+ "fitNote": "log-link fit of realized / cellMean, cells mean>=0.5; feature set LOSO-validated 2017-2021 on the linear form; link test printed by the script"
 }

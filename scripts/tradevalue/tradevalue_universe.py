@@ -31,7 +31,7 @@ from pathlib import Path
 BASE = Path("/Users/wallyhuron/Huronalytics")
 DATA = BASE / "data"
 OUT_PATH = DATA / "tradevalue_universe.json"
-SEASON = 2026
+SEASON = 2027
 
 SUFFIXES = {"jr", "sr", "ii", "iii", "iv", "v"}
 
@@ -132,6 +132,7 @@ def statsapi_resolve(cots_name, org_team_id, parents, age=None):
         d = fetch_json(
             "https://statsapi.mlb.com/api/v1/people/search?names="
             + urllib.parse.quote(query) + "&hydrate=currentTeam"
+            + "&sportIds=" + SEARCH_SPORT_IDS
         )
     except Exception:
         return None
@@ -148,6 +149,49 @@ def statsapi_resolve(cots_name, org_team_id, parents, age=None):
                 continue
         cands.append(str(p["id"]))
     return cands[0] if len(set(cands)) == 1 else None
+
+
+# without sportIds the search returns MLB-level people only: 39 of 40
+# sampled misses were minor leaguers it left out (2026-12-22)
+SEARCH_SPORT_IDS = "1,11,12,13,14,16,17"
+
+
+def statsapi_by_birth(name, birth, cache):
+    """Resolve a Board prospect by NAME AND EXACT BIRTH DATE (statsapi).
+
+    The Board carries each prospect's birth date. A name alone is not an
+    identity (two Luis Hernandez, two Jared Jones), and an age window moves
+    with the season constant. Returns an mlbam id string, or None when no
+    person or more than one person has that name and birth date.
+    """
+    key = f"{name}|{birth}"
+    if key in cache:
+        return cache[key]
+    plain = unicodedata.normalize("NFKD", name)
+    plain = "".join(c for c in plain if not unicodedata.combining(c))
+    tries = [name]
+    if plain != name:
+        tries.append(plain)
+    words = plain.replace(".", "").split()
+    if len(words) > 2 and words[-1].lower() in SUFFIXES:
+        tries.append(" ".join(words[:-1]))
+    hits = set()
+    for q in tries:
+        try:
+            d = fetch_json(
+                "https://statsapi.mlb.com/api/v1/people/search?names="
+                + urllib.parse.quote(q) + "&sportIds=" + SEARCH_SPORT_IDS)
+        except Exception as e:  # network failure: leave unresolved, loudly
+            print(f"statsapi search failed for {q!r}: {e}")
+            continue
+        for person in d.get("people", []):
+            if person.get("birthDate") == birth:
+                hits.add(str(person["id"]))
+        if hits:
+            break
+    out = hits.pop() if len(hits) == 1 else None
+    cache[key] = out
+    return out
 
 
 def load_idmap():
@@ -307,15 +351,36 @@ def main():
     team_ids = {p["team"]: p["teamId"] for p in mlb}
     prospects = []
     board_rows = list(csv.DictReader(open(DATA / "tradevalue_fg_board.csv", encoding="utf-8-sig")))
+    cache_path = DATA / "tradevalue_birth_match_cache.json"
+    birth_cache = (json.loads(cache_path.read_text())
+                   if cache_path.exists() else {})
+    n_birth = n_birth_miss = n_org_only = 0
     for r in board_rows:
         fg_id = r["PlayerId"].strip()
         mlbam = None
         if fg_id and not fg_id.startswith("sa"):
             row = by_fg.get(fg_id)
             mlbam = row["mlbam"] if row else None
-        if mlbam is None:
+        birth = (r.get("BirthDate") or "").strip()
+        if mlbam is None and birth:
+            # identity = name + exact birth date; no name-only fallback
+            mlbam = statsapi_by_birth(r["Name"], birth, birth_cache)
+            n_birth += 1 if mlbam else 0
+            if mlbam is None:
+                # the Board's birth dates carry typos (20 found 2026-12-22:
+                # a digit or a month off). Second identity test: exactly
+                # ONE active person has this name in this organization.
+                org = FG_ORG_ALIAS.get(r["Org"], r["Org"])
+                mlbam = statsapi_resolve(r["Name"], team_ids.get(org),
+                                         parents, None)
+                n_org_only += 1 if mlbam else 0
+                n_birth_miss += 0 if mlbam else 1
+        elif mlbam is None:
             last, first = split_fg_name(r["Name"])
-            age = int(float(r["Age"])) if r["Age"] else None
+            # Board ages are ages TODAY (Cot's ages are as of 7/1 of
+            # SEASON), so shift to the SEASON basis the matchers expect
+            age = (int(float(r["Age"])) + SEASON - date.today().year
+                   if r["Age"] else None)
             mlbam, err = match_mlbam(by_name, last, first, age)
             if err:
                 org = FG_ORG_ALIAS.get(r["Org"], r["Org"])
@@ -338,6 +403,9 @@ def main():
             "hasProjection": bool(mlbam and mlbam in proj),
             "engine": "prospect",
         })
+    _tmp = cache_path.with_suffix(".tmp")
+    _tmp.write_text(json.dumps(birth_cache, indent=0, ensure_ascii=False))
+    _tmp.replace(cache_path)
 
     out = {
         "fetched": date.today().isoformat(),
@@ -354,6 +422,17 @@ def main():
     n_40 = sum(1 for p in prospects if p["onFortyMan"])
     print(f"MLB engine: {len(mlb)} players | {n_proj} with projection | {n_arb} with arb proj")
     print(f"Prospects: {len(prospects)} | {n_pros_id} resolved to mlbam | {n_40} on a 40-man")
+    print(f"  by name + exact birth date: {n_birth} resolved; by the only "
+          f"person of that name in the organization: {n_org_only}; "
+          f"{n_birth_miss} left without an id")
+    seen_ids = {}
+    for pr in prospects:
+        if pr["mlbam"]:
+            seen_ids.setdefault(pr["mlbam"], []).append(pr["name"])
+    shared = {k: v for k, v in seen_ids.items() if len(v) > 1}
+    if shared:
+        print(f"WARNING: {len(shared)} mlbam ids on more than one Board "
+              f"row: {list(shared.items())[:10]}")
     print(f"Arb rows without bbref match: {len(arb_unmatched)} {arb_unmatched[:5]}")
     if unmatched:
         print(f"\nUNMATCHED Cot's names ({len(unmatched)}):")

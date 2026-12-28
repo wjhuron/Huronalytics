@@ -31,6 +31,29 @@ FLAG_PATTERNS = {
 }
 
 
+
+# Trade deadline by season. The window is the 46 days up to the deadline
+# (06-15 through 07-31 in a July 31 year). A fixed 06-15..07-31 window
+# filed the deadline days of 2020 (Aug 31), 2022 (Aug 2), 2023 (Aug 1)
+# and 2026 (Aug 3) as offseason trades: 97 trades, and it put deadline
+# rentals inside the non-deadline rental multiplier (1.97 -> 1.43).
+DEADLINES = {2017: "2017-07-31", 2018: "2018-07-31", 2019: "2019-07-31",
+             2020: "2020-08-31", 2021: "2021-07-30", 2022: "2022-08-02",
+             2023: "2023-08-01", 2024: "2024-07-30", 2025: "2025-07-31",
+             2026: "2026-08-03"}
+DEADLINE_LEAD_DAYS = 46
+
+
+def in_deadline_window(iso_date):
+    """True when a date falls in its season's deadline window. A season
+    with no listed deadline (a future one) uses July 31."""
+    if not iso_date:
+        return False
+    d = date.fromisoformat(iso_date[:10])
+    end = date.fromisoformat(DEADLINES.get(d.year, f"{d.year}-07-31"))
+    return 0 <= (end - d).days <= DEADLINE_LEAD_DAYS
+
+
 def fetch(url, tries=3):
     for attempt in range(tries):
         try:
@@ -90,8 +113,7 @@ def main():
     for (dt, desc), tr in sorted(trades.items()):
         teams = sorted({p["toTeamId"] for p in tr["players"] if p["toTeamId"]})
         tr["teams"] = teams
-        month_day = tr["date"][5:] if tr["date"] else ""
-        tr["deadline"] = "06-15" <= month_day <= "07-31"
+        tr["deadline"] = in_deadline_window(tr["date"])
         out.append(tr)
 
     OUT_PATH.write_text(json.dumps(out, indent=1))

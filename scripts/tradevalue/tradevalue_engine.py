@@ -4,7 +4,7 @@ Reads data/tradevalue_universe.json and produces data/tradevalue_intrinsic.json:
 one intrinsic surplus value (in $) per player, MLB engine and prospect engine.
 
 MLB engine, per remaining control year t:
-  W_t   = max(0, warBase + agingDelta * agingSeasons) * (1 - riskDecay_role)^(t-1)
+  W_t   = max(0, warBase) * prod_k (1 - clip(l0 + slope(warBase) * (age + k - 29)))   k = 1..t-1
   V_t   = rate(W_t) * W_t * (1 + winInflation)^(t-1)
 (decay applies to WAR itself so declining players also slide down the $/WAR
 tiers; fitted vs realized future bWAR in tradevalue_market.py stage 1)
@@ -25,6 +25,13 @@ CALIBRATION (phase 5, 2026-07-28, tradevalue_market.py):
   player-seasons 2016-2022; lambda interior-bracketed, ballast interior at 2,
   delta at its natural boundary 0. Beats the literature anchor
   (lambda 0, delta -0.4, ballast 2) in 6/6 held-out seasons.
+- 2026-12-27: the pooled 21% is replaced for players with an MLB projection
+  by the age curve in CONFIG["ageDecay"] (stage 1 never saw age: the history
+  loader dropped the column). The price curve and stage 2 were rebuilt on
+  it; ilDiscount re-read 0.30 (stands). The graduate blend re-read 0.50 and
+  0.40 against the shipped 0.60 and 0.45 (0.55 and 0.40 before the change):
+  not changed. A pitcher the projection gives no games starts his later
+  seasons from CONFIG["missedSeasonShare"] of his Marcel talent.
 - market multipliers (data/tradevalue_market_fit.json) price deviations on
   top of intrinsic surplus, fit on 200+ two-sided trades 2017-2026 with
   engine constants FIXED (trade balance alone rewards value-flattening and
@@ -35,15 +42,20 @@ CALIBRATION (phase 5, 2026-07-28, tradevalue_market.py):
 
 import csv
 import json
+import math
 import re
+import sys
 import unicodedata
 from datetime import date
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from tradevalue_corpus import in_deadline_window  # noqa: E402
+
 BASE = Path(__file__).resolve().parent.parent.parent
 DATA = BASE / "data"
 OUT_PATH = DATA / "tradevalue_intrinsic.json"
-SEASON = 2026
+SEASON = 2027
 
 CONFIG = {
     "leagueMin": 780_000,          # 2026 CBA minimum; held flat beyond 2026
@@ -68,6 +80,28 @@ CONFIG = {
     # per-talent-tier decline overrides the pooled value when present:
     # [[upper WAR bound, lambda], ...] fitted in tradevalue_market stage 1b
     "riskDecayByWar": None,
+    # Yearly WAR decline by age for a player with an MLB projection:
+    # rate = clip(l0 + (b + bw * (min(war1, wcap) - w0)) * (age - age0), 0, cap),
+    # where age is his age in the season the step ends in. A better player
+    # ages on a flatter slope. 8,203 player-seasons, objective MSE against
+    # realized WAR 1 to 4 seasons ahead. tradevalue_age_decay_test.py: the
+    # age form beats the pooled riskDecay 0.21 in 6/6 held-out seasons.
+    # tradevalue_age_slope_test.py: l0, b and bw all interior, and the slope
+    # term beats the age-only form in 6/6. tradevalue_age_chain_test.py:
+    # the chain with its own price curve wins in outcome dollars. w0 and
+    # wcap are the talent scale of the earlier test, a convention.
+    # riskDecay stays the rate of the not-yet-debuted path, which that
+    # sample does not hold.
+    "ageDecay": {"l0": 0.16, "b": 0.0475, "bw": -0.010, "w0": 2.0, "wcap": 6.0,
+                 "age0": 29, "cap": 0.95},
+    # A pitcher whose projection holds under one game misses the season, and
+    # his later seasons start from this share of his Marcel talent, not from
+    # the 0 of the missed season. tradevalue_missed_season_test.py: 97
+    # pitcher-seasons on the 60-day list with under 10 innings, m interior on
+    # a 0.05 grid, beats 0 in 6/7 held-out seasons and 1 in 4/7. The one-game
+    # line is the definition of a missed season, a convention.
+    "missedSeasonShare": 0.60,
+    "missedSeasonMaxGames": 1.0,
     "horizonYears": 10,
     "defaultAge": 27,              # when Cot's age is junk/missing
     # projections are FG RoS exports: WAR covers only the REMAINING season,
@@ -132,11 +166,60 @@ def role_of(pos):
     return "POS"
 
 
+def retain(age, steps, war1):
+    """Share of war1 that remains after `steps` seasons, for a player who is
+    `age` in the projected season (CONFIG["ageDecay"])."""
+    c = CONFIG["ageDecay"]
+    a = age if age is not None else CONFIG["defaultAge"]
+    slope = c["b"] + c["bw"] * (min(max(0.0, war1), c["wcap"]) - c["w0"])
+    out = 1.0
+    for k in range(1, steps + 1):
+        out *= 1 - min(c["cap"], max(0.0, c["l0"] + slope * (a + k - c["age0"])))
+    return out
+
+
 def rate_for(war):
     for cap, rate in CONFIG["dollarsPerWarTiers"]:
         if cap is None or war < cap:
             return rate
     return CONFIG["dollarsPerWarTiers"][-1][1]
+
+
+_PRICE_CURVE = None
+
+
+def field_value(war, t=1):
+    """Expected outcome dollars for a projected WAR in control year t.
+
+    The tier scale prices an OUTCOME, so a projection is priced as the
+    mean of the scale over the spread of results around it (measured, by
+    horizon, in tradevalue_pricecurve.py). rate_for(war) * war on the
+    point projection lost to this in 9 of 9 held-out seasons and put a
+    $9M step at 2.0 WAR. Base-season prices; the caller adds inflation.
+    """
+    global _PRICE_CURVE
+    if _PRICE_CURVE is None:
+        path = DATA / "tradevalue_price_curve.json"
+        if not path.exists():
+            raise SystemExit(
+                f"{path} is missing: run "
+                "python3 scripts/tradevalue/tradevalue_pricecurve.py")
+        c = json.loads(path.read_text())
+        if c["tiers"] != [list(x) for x in CONFIG["dollarsPerWarTiers"]]:
+            raise SystemExit(
+                "price curve was built on other dollarsPerWarTiers: rerun "
+                "python3 scripts/tradevalue/tradevalue_pricecurve.py")
+        _PRICE_CURVE = c
+    c = _PRICE_CURVE
+    ks = sorted(int(k) for k in c["valueMM"])
+    ys = c["valueMM"][str(min(max(t - 1, 0), ks[-1]))]
+    xs = c["pGrid"]
+    w = max(0.0, war)
+    if w >= xs[-1]:      # past the grid: top-tier rate on the extra wins
+        return (ys[-1] + (w - xs[-1]) * c["tiers"][-1][1] / 1e6) * 1e6
+    i = min(int(w / (xs[1] - xs[0])), len(xs) - 2)
+    f = (w - xs[i]) / (xs[i + 1] - xs[i])
+    return (ys[i] + f * (ys[i + 1] - ys[i])) * 1e6
 
 
 OPTION_TYPES = {"m": "mutual", "cl": "club", "v": "vesting",
@@ -160,11 +243,22 @@ def parse_option_years(text):
     ):
         years_part, type_key = m.group(1), (m.group(2) or "").lower()
         opt_type = OPTION_TYPES.get(type_key, "club")
-        for tok in re.split(r"[,\-]", years_part):
-            tok = tok.strip()
-            if tok.isdigit():
-                out[2000 + int(tok)] = opt_type
+        for part in years_part.split(","):
+            ends = [int(tok) for tok in part.split("-") if tok.strip().isdigit()]
+            if ends:      # '33-35' is every season from 33 to 35
+                for yy in range(ends[0], ends[-1] + 1):
+                    out[2000 + yy] = opt_type
     return out
+
+
+# Contract text corrected by hand, by MLBAM id, where the source text leaves
+# out the options. The salaries stay the source's.
+# 664034 Ty France: 2028-32 are player options (per Wally, 2026-12-27). Not
+# modeled: if he declines 2028 the club can take 2028-30 for $45M, and if he
+# declines 2029 the club can take 2029-30 for $28M.
+CONTRACT_TEXT_FIXES = {
+    "664034": "6 y/$45M (27-32)+28-32 player opts",
+}
 
 
 def parse_contract_span(text):
@@ -184,6 +278,8 @@ def build_ladder(p):
     control is derived from the contract span and MLS service time.
     """
     years = p["years"]
+    if str(p.get("mlbam")) in CONTRACT_TEXT_FIXES:
+        p["contract"] = CONTRACT_TEXT_FIXES[str(p["mlbam"])]
     mls_years = int(p["mls"].split(".")[0]) if p["mls"] and p["mls"][0].isdigit() else 0
     span, _ = parse_contract_span(p["contract"])
     option_years = parse_option_years(p["contract"])
@@ -196,9 +292,18 @@ def build_ladder(p):
         if opt_type in ("mutual", "vesting"):
             # mutual options are essentially never exercised by both sides;
             # vesting options are treated conservatively the same way, so
-            # control ends here (Littell '1y+27 m opt' = expiring deal)
-            flags.append(opt_type + "OptionEndsControl")
-            break
+            # control ends here (Littell '1y+27 m opt' = expiring deal).
+            # The exception is a contract text that names an arbitration
+            # year after the option (Ryan '1 y (26)+27 m opt / A3'): the
+            # club keeps him through arbitration when the option is
+            # declined, and the grid cell holds that season.
+            if (re.search(r"/\s*A[1-4]\b", p["contract"] or "")
+                    and cell and cell["type"] in ("signed", "arb")):
+                flags.append(opt_type + "OptionThenArbitration")
+                opt_type = None
+            else:
+                flags.append(opt_type + "OptionEndsControl")
+                break
         if cell:
             t = cell["type"]
             if t == "fa":
@@ -229,7 +334,9 @@ def build_ladder(p):
             continue
         # past the visible grid: signed extension, then service-time derivation
         if span and span[1] >= season and last_salary is not None:
-            ladder.append({"season": season, "status": "signed",
+            ladder.append({"season": season,
+                           "status": {"club": "option", "player": "playerOption"}
+                           .get(opt_type, "signed"),
                            "salary": last_salary})
             if "contractExtendedPastGrid" not in flags:
                 flags.append("contractExtendedPastGrid")
@@ -270,6 +377,8 @@ def value_mlb(p, frac_y1):
                 lam = bucket_lam
                 break
     ladder, flags = build_ladder(p)
+    if p.get("missedBase"):
+        flags.append("missedSeason")
     if p["warBat"] is None and p["warPit"] is None:
         flags.append("noProjection")
 
@@ -287,10 +396,12 @@ def value_mlb(p, frac_y1):
         if t > 1 and season_age >= cfg["agingStartAge"]:
             aging_seasons += 1
         war_t = (max(0.0, war1 + cfg["agingDelta"] * aging_seasons)
-                 * (1 - lam) ** (t - 1))
-        if il_d and t > 1:
+                 * retain(age, t - 1, war1))
+        if p.get("missedBase") and t > 1:      # the share already holds the injury
+            war_t = cfg["missedSeasonShare"] * p["missedBase"] * retain(age, t - 1, p["missedBase"])
+        elif il_d and t > 1:
             war_t *= 1 - il_d
-        market = rate_for(war_t) * war_t * (1 + cfg["winInflation"]) ** (t - 1)
+        market = field_value(war_t, t) * (1 + cfg["winInflation"]) ** (t - 1)
         value = market
         if step["status"] in ("signed", "playerOption"):
             cost = step["salary"] if step["salary"] is not None else market
@@ -341,7 +452,7 @@ def value_predebut(war1, frac_y1, pitcher):
     surplus = 0.0
     for t in range(1, 8):
         war_t = max(0.0, war1) * (1 - lam) ** (t - 1)
-        market = rate_for(war_t) * war_t * (1 + cfg["winInflation"]) ** (t - 1)
+        market = field_value(war_t, t) * (1 + cfg["winInflation"]) ** (t - 1)
         service_t = t - 1
         if service_t >= 3:
             cost = max(cfg["leagueMin"],
@@ -417,6 +528,11 @@ def prospect_adjuster(prospects, season=None):
         # relative form: coefficients are fractions of tier value per
         # feature unit; expectation floors at zero (structural)
         adj = sum(coefs[f] * feats.get(f, 0.0) for f in coefs)
+        if art.get("form") == "exponential":
+            # log link: cannot reach zero (far-ETA, high-risk prospects
+            # realized 0.2 of the tier mean, not 0)
+            lo, hi = art["multRange"]
+            return max(lo, min(hi, math.exp(art["intercept"] + adj)))
         return max(0.0, 1.0 + adj)
 
     return adjust
@@ -437,6 +553,27 @@ def value_prospect(p):
     for mult in cfg["prospectMultipliers"].values():
         value *= mult
     return value, exp_war, star
+
+
+NEW_DEAL_RE = re.compile(r"\s*\d+\s*y/\$[\d.]+M?\s*\((\d\d)")
+FA_SERVICE_YEARS = 6.0     # MLB rule: free agency at six years of service
+
+
+def is_new_fa_deal(rec):
+    """A free-agent-class contract (6+ years of service) whose first
+    season is SEASON, read in the offseason before it. Checked 2026-12-22
+    on the 72 such deals: model value / contract dollars = 1.03, median
+    model surplus $0.3M, so the model and the free agent market agree on
+    the price level, and a single large gap (Pivetta, +$14.6M) is the
+    projection against the market. An arbitration deal (under 6 years)
+    is not a market price and is left alone."""
+    m = NEW_DEAL_RE.match(rec.get("contract") or "")
+    if not m or int(m.group(1)) != SEASON % 100:
+        return False
+    try:
+        return float(rec.get("mls")) >= FA_SERVICE_YEARS
+    except (TypeError, ValueError):
+        return False
 
 
 def market_multiplier(rec, fit, in_deadline):
@@ -489,7 +626,7 @@ def main():
     fit_path = DATA / "tradevalue_market_fit.json"
     market_fit = json.loads(fit_path.read_text()) if fit_path.exists() else None
     today = date.today()
-    in_deadline = "06-15" <= today.isoformat()[5:] <= "07-31"
+    in_deadline = in_deadline_window(today.isoformat())
     frac = season_fraction_remaining()
     print(f"Season fraction remaining: {frac:.3f}")
 
@@ -537,7 +674,13 @@ def main():
 
     stuff_adj, stuff_loose = {}, {}
     adj_path = DATA / "tradevalue_stuffadj.json"
-    if adj_path.exists():
+    if adj_path.exists() and frac >= 1.0:
+        # preseason: the artifact holds LAST season's pitch counts and the
+        # full-season projection has already seen those results. The
+        # in-season workload scaling (n / elapsed) is not defined here.
+        print("stuff adjustments SKIPPED: preseason snapshot "
+              "(rebuild tradevalue_stuffadj.json in season)")
+    elif adj_path.exists():
         elapsed = max(1.0 - frac, 0.2)
         for rec in json.loads(adj_path.read_text())["players"]:
             annual_pitches = rec["n"] / elapsed
@@ -548,6 +691,22 @@ def main():
                 # loose key kept only while unambiguous
                 stuff_loose[loose] = (None if loose in stuff_loose else war_adj)
         print(f"stuff adjustments loaded for {len(stuff_adj)} pitchers")
+
+    # pitchers the projection gives no games: later seasons from Marcel talent
+    import tradevalue_snapshot as _snap     # late import: snapshot imports this module
+    _hist = _snap.load_warhist()
+    n_missed = 0
+    for p in u["mlb"]:
+        games = p.get("gPit")
+        if (p.get("warBat") is None and p.get("warPit") is not None and games is not None
+                and games / max(frac, CONFIG["minAnnualizeFrac"]) < CONFIG["missedSeasonMaxGames"]
+                and str(p.get("mlbam") or "").isdigit()):
+            age = p["age"] if isinstance(p["age"], int) and 15 <= p["age"] <= 55 else None
+            base = _snap.marcel(_hist.get(int(p["mlbam"]), {}), SEASON, age)
+            if base > 0:
+                p["missedBase"] = base
+                n_missed += 1
+    print(f"missed-season rule: {n_missed} pitchers")
 
     mlb_by_mlbam = {}
     n_adj = 0
@@ -612,10 +771,14 @@ def main():
                 fv = str(r.get("fv") or "").strip()
                 if fv not in CONFIG["fvTable"]:
                     continue
+                try:
+                    list_age = float(r.get("age"))
+                except (TypeError, ValueError):
+                    list_age = None
                 for key in (str(r.get("fgId") or ""),
                             _nrm(r.get("name") or "")):
                     if key and key not in last_fv:
-                        last_fv[key] = (fv, season)
+                        last_fv[key] = (fv, season, list_age)
     n_blend = 0
     for r in players:
         if r["engine"] != "mlb":
@@ -623,11 +786,21 @@ def main():
         parts = r["name"].split(",", 1)
         flipped = (parts[1].strip() + " " + parts[0].strip()
                    if len(parts) == 2 else r["name"])
-        hit = (last_fv.get(str(r.get("fgId") or "x"))
-               or last_fv.get(_nrm(flipped)))
+        hit = last_fv.get(str(r.get("fgId") or "x"))
+        if not hit:
+            # The name is a fallback for a record with no shared id. Two
+            # players can share a name, so the ages must agree too
+            # (within 2.5 years, a convention: the model age is a whole season age
+            # and can be a year low; a list with no age gives no match).
+            hit = last_fv.get(_nrm(flipped))
+            if hit and (hit[2] is None or r.get("age") is None or abs(
+                    float(r["age"]) - (hit[2] + SEASON - hit[1])) > 2.5):
+                print(f"  no blend, name match fails the age test: "
+                      f"{r['name']} ({r['team']}, age {r.get('age')})")
+                hit = None
         if not hit:
             continue
-        fv, season = hit
+        fv, season = hit[0], hit[1]
         t = SEASON - season
         w = CONFIG["gradBlendRamp"].get(t)
         if w is None:
@@ -680,7 +853,9 @@ def main():
                 ens_proj[m] = (ens_proj.get(m, 0.0)
                                + (float(r["WAR"]) if r["WAR"] else 0.0))
 
-    adjust = prospect_adjuster(u["prospects"])
+    # ETA offsets are rebased to the valuation season, not the calendar
+    # year: a December snapshot values the next season
+    adjust = prospect_adjuster(u["prospects"], SEASON)
     n_hetero = 0
     skipped_fv = 0
     for p in u["prospects"]:
@@ -754,6 +929,12 @@ def main():
 
     for r in players:
         r["marketValue"] = r["surplus"] * market_multiplier(r, market_fit, in_deadline)
+        if frac >= 1.0 and is_new_fa_deal(r):
+            # the open market set this price weeks ago, with every club free
+            # to bid: the market surplus is zero by observation. The model
+            # surplus stays (its gap to the contract is the model's opinion).
+            r["marketValue"] = 0.0
+            r["flags"].append("newFreeAgentDeal")
         # traded-star selection caveat: the star discount is fitted on stars
         # that actually moved (distress sales); untradeable stars would fetch
         # more, so the site marks these market values as lower bounds

@@ -25,7 +25,7 @@ import tradevalue_snapshot as snap
 BASE = Path("/Users/wallyhuron/Huronalytics")
 DATA = BASE / "data"
 OUT_PATH = DATA / "tradevalue_depth.json"
-SEASON = 2026
+SEASON = 2027
 SPORT_IDS = "11,12,13,14,16"
 
 

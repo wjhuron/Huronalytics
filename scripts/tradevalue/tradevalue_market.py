@@ -35,6 +35,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 import tradevalue_snapshot as snap
 from tradevalue_engine import CONFIG
+from tradevalue_corpus import in_deadline_window
 
 BASE = Path("/Users/wallyhuron/Huronalytics")
 OUT_PATH = BASE / "data" / "tradevalue_market_fit.json"
@@ -140,7 +141,9 @@ def build_fit_trades(ctx):
             continue
         out.append({
             "season": tr["season"], "date": tr["date"],
-            "deadline": tr["deadline"],
+            # recomputed from the date: corpus files written before
+            # 2026-12-22 hold the fixed 06-15..07-31 flag
+            "deadline": in_deadline_window(tr["date"]),
             "sides": [(tid, ps) for tid, ps in sides.items()],
             "pickValues": pick_sides,
         })
@@ -428,6 +431,12 @@ def stage1b_bucketed_lambda(ctx, best):
     return fitted
 
 
+# the engine's own constants, read before any sweep moves CONFIG
+ENGINE_LAMBDA = CONFIG["riskDecay"]["POS"]
+ENGINE_DELTA = CONFIG["agingDelta"]
+ENGINE_BALLAST = snap.MARCEL_BALLAST
+
+
 def set_config(lam, delta, ballast):
     for role in CONFIG["riskDecay"]:
         CONFIG["riskDecay"][role] = lam
@@ -451,7 +460,18 @@ def main():
     # seasons - the majority of buckets favor pooled. The 4+ WAR bucket
     # (lambda 0.18, 5/6) is a MONITOR item, not shipped: one bucket of
     # three at n=221, and the effect is ~4% on long-control stars.
-    set_config(best["lambda"], best["delta"], best["ballast"])
+    # Stage 2 values every trade on the constants the ENGINE applies, so
+    # the multipliers fit the numbers they will multiply. When the stage-1
+    # optimum has moved away from them (new seasons of realized WAR), say
+    # so: a move of CONFIG owes a rebuild of tradevalue_pricecurve.py and
+    # the fits that read riskDecay (gradcliff, il_discount, pregrad_blend).
+    engine_cfg = (ENGINE_LAMBDA, ENGINE_DELTA, ENGINE_BALLAST)
+    if (best["lambda"], best["delta"], best["ballast"]) != engine_cfg:
+        print(f"NOTE: stage-1 optimum (lambda, delta, ballast) = "
+              f"({best['lambda']}, {best['delta']}, {best['ballast']}) "
+              f"differs from the engine's {engine_cfg}; stage 2 uses the "
+              f"engine's")
+    set_config(*engine_cfg)
     rows = value_and_featurize(trades, ctx)
 
     # staged feature-group evaluation (pre-registered keep rule in header)

@@ -136,6 +136,25 @@ def featurize(rows):
     return out
 
 
+def fit_exp(X, y):
+    """Quasi-Poisson fit of realized / cell mean = exp(b0 + X b).
+
+    The linear form 1 + X b goes to zero and below for a far-ETA,
+    high-risk prospect, and the engine floored it at 0. Those prospects
+    realized 0.20 of their cell mean (79 listings, 2017-2021; 0.13 on an
+    8-season window), so zero is wrong. The log link cannot reach zero.
+    """
+    x = np.column_stack([np.ones(len(X)), X])
+    b = np.zeros(x.shape[1])
+    for _ in range(100):
+        mu = np.exp(x @ b)
+        step = np.linalg.solve(x.T @ (x * mu[:, None]), x.T @ (y - mu))
+        b += step
+        if np.abs(step).max() < 1e-10:
+            return b
+    raise SystemExit("exponential fit did not converge")
+
+
 def main():
     rows = build_sample()
     data = featurize(rows)
@@ -198,6 +217,36 @@ def main():
           if verdict else "NULL - FV grades already absorb these fields")
 
     if verdict:
+        # link choice: linear floored at 0 (the form until 2026-12-22)
+        # against exponential, held out by cohort, with calibration
+        lin_mse, exp_mse, cal = [], [], []
+        for c in cohorts:
+            tr = [d for d in data if d["cohort"] != c]
+            he = [d for d in data if d["cohort"] == c]
+            Xt, yt = mats(tr, stable)
+            Xh, yh = mats(he, stable)
+            bl, *_ = np.linalg.lstsq(Xt, yt, rcond=None)
+            be = fit_exp(Xt, yt + 1.0)
+            pl = np.clip(1.0 + Xh @ bl, 0.0, None)
+            pe = np.exp(be[0] + Xh @ be[1:])
+            lin_mse.append(float(np.mean((yh + 1.0 - pl) ** 2)))
+            exp_mse.append(float(np.mean((yh + 1.0 - pe) ** 2)))
+            cal.append(np.column_stack([pl, pe, yh + 1.0]))
+        cal = np.vstack(cal)
+        print(f"\nlink test, held out: linear-floored MSE "
+              f"{np.mean(lin_mse):.4f}, exponential {np.mean(exp_mse):.4f} "
+              f"(exponential lower in "
+              f"{sum(e < l for e, l in zip(exp_mse, lin_mse))}/{len(cohorts)})")
+        print("held-out calibration by linear-prediction band "
+              "(n, linear, exponential, realized):")
+        for lo, hi in ((-1, .05), (.05, .5), (.5, 1), (1, 1.5), (1.5, 9)):
+            m = (cal[:, 0] >= lo) & (cal[:, 0] < hi)
+            if m.sum():
+                print(f"  {lo:>5} to {hi:<4} n {int(m.sum()):4d}  "
+                      f"{cal[m, 0].mean():.2f}  {cal[m, 1].mean():.2f}  "
+                      f"{cal[m, 2].mean():.2f}")
+        X, y = mats(data, stable)
+        beta_exp = fit_exp(X, y + 1.0)
         # emit the live artifact: pooled coefficients + per-cell realized
         # means (the fit's own denominator for relative adjustments) +
         # fitted feature ranges (extrapolation guard bounds)
@@ -238,12 +287,20 @@ def main():
                 "n": len(members),
             }
         artifact = {
-            "coefs": {f: float(b) for f, b in zip(stable, beta)},
-            "form": "relative",   # m = max(0, 1 + sum(coef * feature))
+            "coefs": {f: float(b) for f, b in zip(stable, beta_exp[1:])},
+            "intercept": float(beta_exp[0]),
+            "form": "exponential",  # m = exp(intercept + sum(coef * feature))
+            "linearCoefs": {f: float(b) for f, b in zip(stable, beta)},
+            # support guard, like featureRanges: the 1st-99th percentile
+            # of the fitted multipliers. Held out, the 2.5-3.0 band is
+            # calibrated (2.67 against 2.54, n 35); above 3 there are 4.
+            "multRange": [float(v) for v in np.percentile(
+                np.exp(beta_exp[0] + X @ beta_exp[1:]), [1, 99])],
             "featureRanges": ranges,
             "cellFeatureMeans": cell_feats,
-            "fitNote": "relative-space refit: y = (realized - cellMean)/"
-                       "cellMean, cells mean>=0.5; LOSO-validated 2017-2021",
+            "fitNote": "log-link fit of realized / cellMean, cells "
+                       "mean>=0.5; feature set LOSO-validated 2017-2021 on "
+                       "the linear form; link test printed by the script",
         }
         out = Path(__file__).parent.parent.parent / "data" / "tradevalue_prospect_adj.json"
         out.write_text(_json.dumps(artifact, indent=1))

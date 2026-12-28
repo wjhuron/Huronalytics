@@ -27,8 +27,8 @@ OUT = {"bat": BASE / "data" / "tradevalue_fg_bat.csv",
        "pit": BASE / "data" / "tradevalue_fg_pit.csv"}
 
 
-def build(kind):
-    files = sorted(glob.glob(str(RAW / f"ros_{kind}_*.csv")))
+def build(kind, prefix="ros"):
+    files = sorted(glob.glob(str(RAW / f"{prefix}_{kind}_*.csv")))
     if not files:
         sys.exit(f"no raw files for {kind} in {RAW}")
     players = {}  # mlbam -> {name, team, fgId, wars[], gs[], g[]}
@@ -74,5 +74,8 @@ def build(kind):
 
 
 if __name__ == "__main__":
-    build("bat")
-    build("pit")
+    # optional prefix: 'ros' (in season, default) or 'pre2027' (offseason
+    # full-season files from tradevalue_fgproj.py)
+    _prefix = sys.argv[1] if len(sys.argv) > 1 else "ros"
+    build("bat", _prefix)
+    build("pit", _prefix)

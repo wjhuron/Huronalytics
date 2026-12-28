@@ -20,8 +20,14 @@ from pathlib import Path
 
 BASE = Path("/Users/wallyhuron/Huronalytics")
 OUT_PATH = BASE / "data" / "tradevalue_board_hist.json"
-YEARS = range(2017, 2027)
+YEARS = range(2017, 2028)
 VARIANTS = ("prospect", "updated")
+# FanGraphs serves a placeholder under the NEXT in-season key before that
+# season starts (read 2026-12-22: '2027updated' had 1,162 rows with Harry
+# Ford on SEA and an 'OAK' org). It is stale carry-over, not a list. The
+# engine takes the newest key first, so a placeholder would win. Drop it,
+# and remove the key from this set once the real in-season list exists.
+PLACEHOLDER_KEYS = {"2027updated"}
 UA = {"User-Agent": "huronalytics-tradevalue/1.0"}
 
 
@@ -59,6 +65,9 @@ def main():
     for year in YEARS:
         for variant in VARIANTS:
             key = f"{year}{variant}"
+            if key in PLACEHOLDER_KEYS:
+                print(f"{key}: skipped (placeholder, see PLACEHOLDER_KEYS)")
+                continue
             url = ("https://www.fangraphs.com/api/prospects/board/prospects-list"
                    f"?draft={key}&pos=all&type=0")
             try:

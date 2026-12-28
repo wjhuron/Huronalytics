@@ -31,7 +31,7 @@ BASE = Path("/Users/wallyhuron/Huronalytics")
 OUT_PATH = BASE / "data" / "tradevalue_contracts.json"
 COTS_URL = "https://legacy.baseballprospectus.com/compensation/cots/"
 TEAMS_URL = "https://statsapi.mlb.com/api/v1/teams?sportId=1"
-SEASON = 2026
+SEASON = 2027
 # NB: legacy.baseballprospectus.com runs Anubis anti-bot, which challenges
 # browser-like ("Mozilla") user agents; a plain tool UA passes through.
 UA = {"User-Agent": "huronalytics-tradevalue/1.0"}

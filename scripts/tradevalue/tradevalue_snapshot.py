@@ -24,6 +24,7 @@ Outputs:
 
 import csv
 import json
+import math
 import time
 import unicodedata
 import urllib.request
@@ -32,7 +33,7 @@ from pathlib import Path
 
 import sys
 sys.path.insert(0, str(Path(__file__).parent))
-from tradevalue_engine import (CONFIG, PREGRAD_W, rate_for,
+from tradevalue_engine import (CONFIG, PREGRAD_W, field_value, retain,
                                parse_option_years,
                                parse_contract_span)  # single source
 
@@ -107,6 +108,7 @@ def load_warhist():
         hist.setdefault(key, {})[season] = {
             "war": war * SHORT_SEASON_SCALE.get(season, 1.0),
             "salary": int(r["salary"]) if r["salary"] else None,
+            "age": int(float(r["age"])) if r.get("age") else None,
             "gPit": float(r["gPit"]) if r.get("gPit") else 0.0,
             "gsPit": float(r["gsPit"]) if r.get("gsPit") else 0.0,
             "pa": float(r["pa"]) if r.get("pa") else 0.0,
@@ -167,6 +169,11 @@ def hetero_mult(row, list_year):
                         if (rank and mu["rank"]) else 0.0)
     feats["hasRank"] = clip("hasRank", (1.0 if rank else 0.0) - mu["hasRank"])
     adj = sum(coefs[f] * feats.get(f, 0.0) for f in coefs)
+    if PROSPECT_ADJ.get("form") == "exponential":
+        # log link: cannot reach zero (far-ETA, high-risk prospects
+        # realized 0.2 of the tier mean, not 0)
+        lo, hi = PROSPECT_ADJ["multRange"]
+        return max(lo, min(hi, math.exp(PROSPECT_ADJ["intercept"] + adj)))
     return max(0.0, 1.0 + adj)
 
 
@@ -335,8 +342,8 @@ def value_mlb_contract(rec, war1, age, trade_date, season, pitcher):
 
     surplus = 0.0
     for t, (status, salary, arb_year) in enumerate(ladder, start=1):
-        war_t = max(0.0, war1) * (1 - lam) ** (t - 1)
-        market = rate_for(war_t) * war_t * (1 + cfg["winInflation"]) ** (t - 1)
+        war_t = max(0.0, war1) * retain(age, t - 1, war1)
+        market = field_value(war_t, t) * (1 + cfg["winInflation"]) ** (t - 1)
         if status in ("signed", "option", "playerOption"):
             cost = salary if salary is not None else market
         elif status == "arb":
@@ -393,8 +400,8 @@ def value_mlb_at(mlbam, trade_date, season, people, warhist, hist_rec=None):
                     lam = bucket_lam
                     break
         war_t = (max(0.0, war1 + cfg["agingDelta"] * aging)
-                 * (1 - lam) ** (t - 1))
-        market = rate_for(war_t) * war_t * (1 + cfg["winInflation"]) ** (t - 1)
+                 * retain(age, t - 1, war1))
+        market = field_value(war_t, t) * (1 + cfg["winInflation"]) ** (t - 1)
         service_t = service + (t - 1)
         if t == 1 and cur_salary:
             cost = cur_salary
@@ -425,7 +432,7 @@ def value_predebut_at(war1, trade_date, season, pitcher):
     surplus = 0.0
     for t in range(1, 8):
         war_t = max(0.0, war1) * (1 - lam) ** (t - 1)
-        market = rate_for(war_t) * war_t * (1 + cfg["winInflation"]) ** (t - 1)
+        market = field_value(war_t, t) * (1 + cfg["winInflation"]) ** (t - 1)
         service_t = t - 1
         if service_t >= 3:
             cost = max(cfg["leagueMin"],

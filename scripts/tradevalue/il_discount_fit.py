@@ -27,7 +27,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 import tradevalue_snapshot as snap
-from tradevalue_engine import CONFIG
+from tradevalue_engine import CONFIG, retain
 
 SEASONS = [y for y in range(2017, 2025) if y != 2020]  # target = s+1 realized
 LAM = CONFIG["riskDecay"]["POS"]
@@ -66,7 +66,8 @@ def build_sample():
             ref = f"{s}-07-31"
             flag, kind = on_il(eps, ref)
             realized = (hist.get(s + 1) or {}).get("war", 0.0)
-            rows.append({"season": s, "war1": max(0.0, war1),
+            # one season of the engine's age curve, on his age in season s
+            rows.append({"season": s, "war1": max(0.0, war1), "keep": retain(hist[s].get("age"), 1, war1),
                          "onIL": flag, "kind": kind, "real": realized})
     n_il = sum(1 for r in rows if r["onIL"])
     n_60 = sum(1 for r in rows if r["kind"] == "60")
@@ -81,7 +82,7 @@ def mse(sub, d, d60=None):
         disc = 1.0
         if r["onIL"]:
             disc = 1 - (d60 if (d60 is not None and r["kind"] == "60") else d)
-        pred = r["war1"] * (1 - LAM) * max(0.0, disc)
+        pred = r["war1"] * r["keep"] * max(0.0, disc)
         err += (pred - r["real"]) ** 2
     return err / len(sub)
 
@@ -95,7 +96,7 @@ def main():
                       ([r for r in rows if not r["onIL"]], "healthy"),
                       ([r for r in il_rows if r["kind"] == "60"], "60-day"),
                       ([r for r in il_rows if r["kind"] != "60"], "10/15-day")):
-        p = sum(r["war1"] * (1 - LAM) for r in grp)
+        p = sum(r["war1"] * r["keep"] for r in grp)
         a = sum(r["real"] for r in grp)
         print(f"  {name:12} n={len(grp):6}  realized/projected "
               f"{a / p if p else 0:.3f}")

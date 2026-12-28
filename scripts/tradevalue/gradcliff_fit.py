@@ -24,7 +24,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 import tradevalue_snapshot as snap
-from tradevalue_engine import CONFIG
+from tradevalue_engine import CONFIG, retain
 
 DEBUT_YEARS = range(2017, 2022)
 HORIZON = 4
@@ -77,7 +77,7 @@ def build_cohorts(offset):
         age = eval_season - int(birth[:4]) if birth else None
         proj1 = snap.marcel(hist, eval_season, age)
         horizon = HORIZON - offset
-        decay_sum = sum((1 - LAM) ** (t - 1) for t in range(1, horizon + 1))
+        decay_sum = sum(retain(age, t - 1, proj1) for t in range(1, horizon + 1))   # the engine's age curve
         proj_war = proj1 * decay_sum
         pitcher = bool(person.get("pitcher"))
         exp_war = FV_TABLE[fv][3 if pitcher else 2]

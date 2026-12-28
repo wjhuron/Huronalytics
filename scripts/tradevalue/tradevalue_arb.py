@@ -17,11 +17,11 @@ from pathlib import Path
 
 BASE = Path("/Users/wallyhuron/Huronalytics")
 OUT_PATH = BASE / "data" / "tradevalue_arb.json"
-SEASON = 2026
-# published Oct 2025 for the 2026 season; update the year segments annually
+SEASON = 2027
+# published Oct 2026 for the 2027 season; update the year segments annually
 ARB_URL = (
-    "https://www.mlbtraderumors.com/2025/10/"
-    "projected-arbitration-salaries-for-2026.html"
+    "https://www.mlbtraderumors.com/2026/10/"
+    "projected-arbitration-salaries-for-2027.html"
 )
 TEAMS_URL = "https://statsapi.mlb.com/api/v1/teams?sportId=1"
 UA = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)"}
@@ -38,6 +38,10 @@ def club_abbrevs():
     data = json.loads(fetch(TEAMS_URL))
     clubs = {t["teamName"]: t["abbreviation"] for t in data["teams"]}
     clubs["Diamondbacks"] = clubs.get("D-backs", "AZ")  # MLBTR uses the long name
+    # the 2027 page writes full club names ('Los Angeles Angels (11)')
+    for t in data["teams"]:
+        clubs[t["name"]] = t["abbreviation"]
+        clubs[t["name"].replace("D-backs", "Diamondbacks")] = t["abbreviation"]
     return clubs
 
 
@@ -59,8 +63,9 @@ def main():
     )
     tokens = re.findall(
         r'>\s*(' + club_alt + r')\s*\(\d+\)\s*<'
-        r'|<li><strong><a href="https://www\.baseball-reference\.com/players/'
-        r'[a-z]/([a-z0-9.]+)\.shtml[^"]*"[^>]*>([^<]+)</a></strong>'
+        r'|<li><strong><a href="https://www\.baseball-reference\.com/'
+        r'(?:players/[a-z]/|search/search\.fcgi\?pid=)([^&"]+?)(?:\.shtml)?'
+        r'(?:[?&][^"]*)?"[^>]*>([^<]+)</a></strong>'
         r'\s*\(([\d.]+)\):\s*(\$[\d.]+\s*(?:MM|M|K))',
         page,
     )
@@ -71,6 +76,13 @@ def main():
             if team is None:
                 unmatched_teams.add(club.strip())
         else:
+            # ambiguous names link to a bbref search with several ids; the
+            # MLB id is the one shaped like 'medinlu02' (register ids are
+            # 'medina005lui')
+            if "," in bbref:
+                mlb_ids = [b for b in bbref.split(",")
+                           if re.fullmatch(r"[a-z'.]+\d{2}", b)]
+                bbref = mlb_ids[0] if len(mlb_ids) == 1 else None
             players.append({
                 "name": name.strip(),
                 "bbrefId": bbref,

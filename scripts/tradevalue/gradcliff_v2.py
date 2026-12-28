@@ -74,7 +74,7 @@ def build_pooled():
                 continue
             age = eval_season - int(birth[:4]) if birth else None
             proj1 = snap.marcel(hist, eval_season, age)
-            decay_sum = sum((1 - gf.LAM) ** (t - 1)
+            decay_sum = sum(gf.retain(age, t - 1, proj1)
                             for t in range(1, horizon + 1))
             n_exp = sum((hist.get(s) or {}).get("pa", 0.0)
                         + 1.4 * (hist.get(s) or {}).get("ipouts", 0.0)
