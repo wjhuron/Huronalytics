@@ -89,7 +89,7 @@ def fg_hitters(level):
         from pipeline import fg_overrides as F
         q = (f'pos=all&level={level}&lg=&stats=bat&qual=0&type=0&season={SEASON}&seasonEnd={SEASON}'
              '&org=&ind=0&splitTeam=false&pageitems=10000&pagenum=1')
-        rows = F._http_get_json(f'{F.FG_MILB_API}?{q}', timeout=60)
+        rows = F.fetch_milb_rows(q, timeout=60)
         if not isinstance(rows, list) or len(rows) < 200:
             sys.exit(f'FanGraphs level {level}: no usable answer. Nothing written.')
         return rows

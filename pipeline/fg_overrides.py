@@ -43,6 +43,7 @@ From other modules:
 import argparse
 import datetime
 import json
+import re
 import os
 import urllib.request
 
@@ -64,6 +65,36 @@ def _http_get_json(url, timeout=30):
     req = urllib.request.Request(url, headers=HEADERS)
     body = urllib.request.urlopen(req, timeout=timeout).read().decode('utf-8')
     return json.loads(body)
+
+
+MILB_PAGE = 200      # the most rows the minor-league endpoint serves in one answer (found 2026-12-28)
+
+
+def fetch_milb_rows(query, timeout=30):
+    """Every row of one minor-league leaderboard query.
+
+    Until late 2026 the endpoint answered with a bare list of every row. It now
+    answers {'data': [...], 'totalCount': N} and serves at most MILB_PAGE rows
+    for each page, whatever pageitems asks for. This reads every page and takes
+    both shapes. It raises unless the row count equals totalCount, so a short
+    read never passes as a full level. Any pageitems / pagenum in the query is
+    replaced."""
+    query = re.sub(r'&?(pageitems|pagenum)=[^&]*', '', query).lstrip('&')
+    rows, total, page = [], None, 1
+    while True:
+        got = _http_get_json(f'{FG_MILB_API}?{query}&pageitems={MILB_PAGE}&pagenum={page}', timeout=timeout)
+        if isinstance(got, list):          # the old shape: one answer holds every row
+            return got
+        if not isinstance(got, dict) or not isinstance(got.get('data'), list):
+            raise RuntimeError(f'Unexpected response from FG minor-league API: {type(got).__name__}')
+        total = got.get('totalCount')
+        rows += got['data']
+        if not got['data'] or (total is not None and len(rows) >= total) or page >= 100:
+            break
+        page += 1
+    if total is None or len(rows) != total:
+        raise RuntimeError(f'FG minor-league API: read {len(rows)} rows, totalCount {total}')
+    return rows
 
 
 def fetch_mlb_hitters(year=2026):
@@ -222,9 +253,7 @@ def fetch_aaa_pitchers(year=2026, org=''):
         f'&org={org}&ind=0&splitTeam=false'
         f'&pageitems=5000&pagenum=1'
     )
-    rows = _http_get_json(f'{FG_MILB_API}?{params}', timeout=30)
-    if not isinstance(rows, list):
-        raise RuntimeError(f'Unexpected response from FG minor-league API: {type(rows).__name__}')
+    rows = fetch_milb_rows(params, timeout=30)
     out = {}
     for r in rows:
         mid = r.get('xMLBAMID')
@@ -255,9 +284,7 @@ def fetch_aaa_hitters(year=2026, org=''):
         f'&org={org}&ind=0&splitTeam=false'
         f'&pageitems=5000&pagenum=1'
     )
-    rows = _http_get_json(f'{FG_MILB_API}?{params}', timeout=30)
-    if not isinstance(rows, list):
-        raise RuntimeError(f'Unexpected response from FG minor-league API: {type(rows).__name__}')
+    rows = fetch_milb_rows(params, timeout=30)
     out = {}
     for r in rows:
         mid = r.get('xMLBAMID')
@@ -281,9 +308,7 @@ def fetch_milb_hitters(level, year=2026):
     level codes: 1 AAA, 2 AA, 3 A+, 4 A, 7 and 8 the two rookie complexes."""
     params = (f'pos=all&level={level}&lg=&stats=bat&qual=0&type=1&season={year}&seasonEnd={year}'
               f'&org=&ind=0&splitTeam=false&pageitems=5000&pagenum=1')
-    rows = _http_get_json(f'{FG_MILB_API}?{params}', timeout=30)
-    if not isinstance(rows, list):
-        raise RuntimeError(f'Unexpected response from FG minor-league API: {type(rows).__name__}')
+    rows = fetch_milb_rows(params, timeout=30)
     return {str(int(r['xMLBAMID'])): {'wRCplus': float(r['wRC+']), 'pa': int(r.get('PA') or 0),
                                       'sb': int(r.get('SB') or 0),
                                       'line': {k: v for k, v in r.items()
@@ -314,9 +339,7 @@ def fetch_milb_pitcher_line(mlb_id, year=2026, levels=(1, 2, 3, 4, 5, 6)):
         params = (f'pos=all&level={lvl}&lg=&stats=pit&qual=0&type=1'
                   f'&season={year}&seasonEnd={year}&org=&ind=0&splitTeam=false'
                   f'&pageitems=5000&pagenum=1')
-        rows = _http_get_json(f'{FG_MILB_API}?{params}', timeout=30)
-        if not isinstance(rows, list):
-            continue
+        rows = fetch_milb_rows(params, timeout=30)
         for r in rows:
             if r.get('xMLBAMID') is None or int(r['xMLBAMID']) != int(mlb_id):
                 continue
