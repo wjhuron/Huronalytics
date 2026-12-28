@@ -602,11 +602,11 @@ def fangraphs_ids(season):
     from pipeline import fg_overrides as F
     out = {}
     for stats in ('bat', 'pit'):
-        url = (f'{F.FG_API}?pos=all&stats={stats}&lg=all&qual=0&type=1'
-               f'&season={season}&seasonEnd={season}&ind=0&pageitems=5000&pagenum=1')
+        query = (f'pos=all&stats={stats}&lg=all&qual=0&type=1'
+                 f'&season={season}&seasonEnd={season}&ind=0')
         try:
-            rows = F._http_get_json(url).get('data', [])
-        except (OSError, ValueError) as e:
+            rows = F.fetch_mlb_rows(query)
+        except (OSError, ValueError, RuntimeError) as e:
             sys.exit(f'FanGraphs {stats} leaders fetch failed ({e}); nothing written. '
                      f'The tracker rows cannot be matched by id without it.')
         if len(rows) < 300:

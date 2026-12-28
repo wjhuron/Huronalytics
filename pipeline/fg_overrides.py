@@ -67,34 +67,47 @@ def _http_get_json(url, timeout=30):
     return json.loads(body)
 
 
-MILB_PAGE = 200      # the most rows the minor-league endpoint serves in one answer (found 2026-12-28)
+FG_PAGE = 200        # the most rows either leaders endpoint serves in one answer (found 2026-12-28)
+MILB_PAGE = FG_PAGE
 
 
-def fetch_milb_rows(query, timeout=30):
-    """Every row of one minor-league leaderboard query.
+def _fetch_leader_rows(api, label, query, timeout=30):
+    """Every row of one FanGraphs leaderboard query, read page by page.
 
-    Until late 2026 the endpoint answered with a bare list of every row. It now
-    answers {'data': [...], 'totalCount': N} and serves at most MILB_PAGE rows
-    for each page, whatever pageitems asks for. This reads every page and takes
-    both shapes. It raises unless the row count equals totalCount, so a short
-    read never passes as a full level. Any pageitems / pagenum in the query is
+    Both leaders endpoints serve at most FG_PAGE rows for each page since late
+    2026, whatever pageitems asks for (the minor-league one was a bare list of
+    every row until then; the major-league one served 5000). This reads every
+    page and raises unless the row count equals totalCount, so a short read
+    never passes as a full leaderboard. Any pageitems / pagenum in the query is
     replaced."""
     query = re.sub(r'&?(pageitems|pagenum)=[^&]*', '', query).lstrip('&')
     rows, total, page = [], None, 1
     while True:
-        got = _http_get_json(f'{FG_MILB_API}?{query}&pageitems={MILB_PAGE}&pagenum={page}', timeout=timeout)
-        if isinstance(got, list):          # the old shape: one answer holds every row
+        got = _http_get_json(f'{api}?{query}&pageitems={FG_PAGE}&pagenum={page}', timeout=timeout)
+        if isinstance(got, list):          # the old minor-league shape: one answer holds every row
             return got
         if not isinstance(got, dict) or not isinstance(got.get('data'), list):
-            raise RuntimeError(f'Unexpected response from FG minor-league API: {type(got).__name__}')
+            raise RuntimeError(f'Unexpected response from FG {label} API: {type(got).__name__}')
         total = got.get('totalCount')
         rows += got['data']
         if not got['data'] or (total is not None and len(rows) >= total) or page >= 100:
             break
         page += 1
     if total is None or len(rows) != total:
-        raise RuntimeError(f'FG minor-league API: read {len(rows)} rows, totalCount {total}')
+        raise RuntimeError(f'FG {label} API: read {len(rows)} rows, totalCount {total}')
     return rows
+
+
+def fetch_milb_rows(query, timeout=30):
+    """Every row of one minor-league leaderboard query (see _fetch_leader_rows)."""
+    return _fetch_leader_rows(FG_MILB_API, 'minor-league', query, timeout)
+
+
+def fetch_mlb_rows(query, timeout=30):
+    """Every row of one major-league leaderboard query (see _fetch_leader_rows).
+    On 2026-12-28 a run read 200 of 1,472 hitters through the old one-page read
+    and shipped the FanGraphs values on those 200 only, with no error."""
+    return _fetch_leader_rows(FG_API, 'major-league', query, timeout)
 
 
 def fetch_mlb_hitters(year=2026):
@@ -122,8 +135,7 @@ def fetch_mlb_hitters(year=2026):
         f'&season={year}&seasonEnd={year}'
         f'&ind=0&pageitems=5000&pagenum=1'
     )
-    payload = _http_get_json(f'{FG_API}?{params}')
-    rows = payload.get('data', [])
+    rows = fetch_mlb_rows(params)
     out = {}
     for r in rows:
         mid = r.get('xMLBAMID')
@@ -174,9 +186,8 @@ def fetch_mlb_hitters_range(start_date, end_date, year=2026):
         f'&startdate={start_date}&enddate={end_date}'
         f'&ind=0&pageitems=5000&pagenum=1'
     )
-    payload = _http_get_json(f'{FG_API}?{params}')
     out = {}
-    for r in payload.get('data', []):
+    for r in fetch_mlb_rows(params):
         mid = r.get('xMLBAMID')
         if mid is None:
             continue
@@ -201,8 +212,7 @@ def fetch_mlb_pitchers(year=2026):
         f'&season={year}&seasonEnd={year}'
         f'&ind=0&pageitems=5000&pagenum=1'
     )
-    payload = _http_get_json(f'{FG_API}?{params}')
-    rows = payload.get('data', [])
+    rows = fetch_mlb_rows(params)
     out = {}
     for r in rows:
         mid = r.get('xMLBAMID')
